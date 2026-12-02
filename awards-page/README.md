@@ -11,11 +11,11 @@ That link is the only public part of the site. Paste it into your apps, or embed
 - Node.js 20 or newer
 - Production uses MariaDB/MySQL for builder records and S3-compatible object storage for library images. Local development can use the JSON and image files in `data/`.
 
-Sign-in requires the service environment variables `AWARDS_HCAPTCHA_SITE_KEY` and `AWARDS_HCAPTCHA_SECRET`. Use a separate hCaptcha test key pair for local development. Production stores only session-token hashes in the database.
+Hosted sign-in requires the service environment variables `AWARDS_HCAPTCHA_SITE_KEY` and `AWARDS_HCAPTCHA_SECRET`. Use `npm run local` for local password sign-in and disk storage. Production stores only session-token hashes in the database.
 
 ## Run it locally
 
-Follow the [local setup guide for Rizelle and Claude](../README.md). It includes the development login settings, hCaptcha hostname, and the command to start the builder.
+Follow the [local setup guide for Rizelle and Claude](../README.md). It includes the local login settings and the command to start the builder.
 
 ## .env
 

@@ -25,11 +25,14 @@ test('login requires verification, remembers the device across restarts, and rev
       await stopped;
     }
   }
-  async function start() {
-    child = spawn(process.execPath, ['--require', './mock-provider.cjs', 'server.js'], {
+  async function start(local = false) {
+    const verification = local ? {} : {
+      AWARDS_HCAPTCHA_SITE_KEY: '10000000-ffff-ffff-ffff-000000000001', AWARDS_HCAPTCHA_SECRET: 'test-only',
+    };
+    child = spawn(process.execPath, ['--require', './mock-provider.cjs', 'server.js', ...(local ? ['--local'] : [])], {
       cwd: root, stdio: 'ignore', env: {
         PATH: process.env.PATH, PORT: String(port), ADMIN_USERNAME: 'staff', ADMIN_PASSWORD: 'sample-password',
-        AWARDS_HCAPTCHA_SITE_KEY: '10000000-ffff-ffff-ffff-000000000001', AWARDS_HCAPTCHA_SECRET: 'test-only',
+        ...verification,
       },
     });
     for (let i = 0; i < 120; i++) {
@@ -39,13 +42,15 @@ test('login requires verification, remembers the device across restarts, and rev
     }
     throw Error('Test server did not start');
   }
-  function login(response, remember) {
-    const body = new URLSearchParams({username:'staff', password:'sample-password', 'h-captcha-response':response});
+  function login(response, remember, password = 'sample-password') {
+    const body = new URLSearchParams({username:'staff', password});
+    if (response) body.set('h-captcha-response', response);
     if (remember) body.set('remember', 'on');
     return fetch(base + '/admin/login', {method:'POST', body, redirect:'manual'});
   }
   try {
     await fs.copyFile(path.join(app, 'server.js'), path.join(root, 'server.js'));
+    await fs.cp(path.join(app, 'admin'), path.join(root, 'admin'), {recursive:true});
     await fs.cp(path.join(app, 'lib'), path.join(root, 'lib'), {recursive:true});
     await fs.symlink(path.join(app, 'node_modules'), path.join(root, 'node_modules'));
     await fs.writeFile(path.join(root, 'mock-provider.cjs'), `
@@ -63,6 +68,8 @@ test('login requires verification, remembers the device across restarts, and rev
       assert.equal(denied.headers.get('location'), '/admin/login?e=captcha');
       assert.equal(denied.headers.get('set-cookie'), null);
     }
+    const hostedForm = await (await fetch(base + '/admin/login')).text();
+    assert.match(hostedForm, /js\.hcaptcha\.com/);
     const ordinary = await login('verified', false);
     assert.match(ordinary.headers.get('set-cookie'), /Max-Age=43200/);
     const remembered = await login('verified', true);
@@ -76,5 +83,21 @@ test('login requires verification, remembers the device across restarts, and rev
     assert.equal((await fetch(base + '/admin/api/me', {headers})).status, 200);
     await fetch(base + '/admin/logout', {method:'POST', headers, redirect:'manual'});
     assert.equal((await fetch(base + '/admin/api/me', {headers})).status, 401);
+    await stop();
+    await start(true);
+    const localForm = await (await fetch(base + '/admin/login')).text();
+    assert.doesNotMatch(localForm, /h-captcha|js\.hcaptcha\.com/);
+    const badPassword = await login('', false, 'wrong');
+    assert.equal(badPassword.headers.get('set-cookie'), null);
+    assert.equal(badPassword.headers.get('location'), '/admin/login?e=1');
+    const localLogin = await login('', true);
+    assert.equal(localLogin.headers.get('location'), '/admin');
+    const localHeaders = {Cookie:localLogin.headers.get('set-cookie').split(';')[0], 'Content-Type':'application/json'};
+    const bytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    const upload = await fetch(base + '/admin/api/assets', {method:'POST', headers:localHeaders,
+      body:JSON.stringify({data:'data:image/svg+xml;base64,' + bytes.toString('base64'), name:'Local test'})});
+    assert.equal(upload.status, 201);
+    const {asset} = await upload.json();
+    assert.deepEqual(await fs.readFile(path.join(root, 'data/assets/files', asset.id + '.svg')), bytes);
   } finally { await stop(); await fs.rm(root, {recursive:true, force:true}); }
 });

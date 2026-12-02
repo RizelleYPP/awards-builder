@@ -47,7 +47,7 @@ function captchaUnavailable() {
   if (!form) return;
   form.addEventListener('submit', function (event) {
     var response = form.querySelector('[name="h-captcha-response"]');
-    if (!response || !response.value) {
+    if (form.querySelector('.h-captcha') && (!response || !response.value)) {
       event.preventDefault();
       var error = document.getElementById('error');
       error.textContent = 'Complete the verification before logging in.';

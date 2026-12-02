@@ -36,7 +36,7 @@ The full feature guide is in `awards-page/README.md`. This document covers setup
 
 ## Run it locally
 
-Follow the [local setup guide for Rizelle and Claude](README.md). It includes the development login settings, hCaptcha hostname, and the command to start the builder.
+Follow the [local setup guide for Rizelle and Claude](README.md). It includes the local login settings and the command to start the builder.
 
 ## Settings (`.env`)
 

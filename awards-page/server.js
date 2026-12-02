@@ -7,10 +7,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const localMode = process.argv.slice(2).includes('--local');
+if (localMode && (process.env.NODE_ENV === 'production' || process.env.AWARDS_DB_NAME || process.env.AWARDS_S3_BUCKET)) {
+  throw Error('Local mode requires a development environment with file storage.');
+}
+
 const records = require('./lib/records');
 const objects = require('./lib/objects');
 const { imageSlots, historySlots } = require('./lib/imageSlots');
 const env = require('./lib/env').load(__dirname);
+if (localMode) env.baseUrl = `http://127.0.0.1:${env.port}`;
 const store = require('./lib/store');
 const history = require('./lib/history');
 const templates = require('./lib/templates');
@@ -182,15 +188,21 @@ async function handle(req, res) {
   if (p === '/admin/login' && m === 'GET') {
     if (await currentUser(req)) return redirect(res, '/admin');
     const template = await fs.promises.readFile(path.join(ADMIN_DIR, 'login.html'), 'utf8');
-    return send(res, 200, template.replace('{{SITE_KEY}}', captcha.siteKey), LOGIN_HEADERS);
+    const widget = localMode ? '' : `<div class="h-captcha" data-sitekey="${captcha.siteKey}" data-size="normal" data-error-callback="captchaUnavailable"></div>
+      <noscript>Enable JavaScript to complete the verification.</noscript>`;
+    const script = localMode ? '' : '<script src="https://js.hcaptcha.com/1/api.js" async defer></script>';
+    const html = template.replace('<!-- verification widget -->', widget).replace('<!-- verification script -->', script);
+    return send(res, 200, html, localMode ? { ...ADMIN_HEADERS, 'Content-Type': 'text/html; charset=utf-8' } : LOGIN_HEADERS);
   }
   if (p === '/admin/login' && m === 'POST') {
     const ip = clientIp(req);
     const f = failures.get(ip);
     if (f && f.count >= 8 && f.until > Date.now()) return redirect(res, '/admin/login?e=locked');
     const form = new URLSearchParams(await readBody(req));
-    const captchaError = await captcha.verify(form.get('h-captcha-response'), ip);
-    if (captchaError) return redirect(res, '/admin/login?e=' + captchaError);
+    if (!localMode) {
+      const captchaError = await captcha.verify(form.get('h-captcha-response'), ip);
+      if (captchaError) return redirect(res, '/admin/login?e=' + captchaError);
+    }
     return records.write(async () => {
       const latest = failures.get(ip);
       if (latest && latest.count >= 8 && latest.until > Date.now()) return redirect(res, '/admin/login?e=locked');
@@ -434,6 +446,10 @@ async function start() {
   await records.initialize(objects);
   await assets.recover();
   await require('./lib/seed').seedIfEmpty();
+  if (localMode) {
+    server.listen(env.port, '127.0.0.1', () => console.log('Local builder: ' + env.baseUrl + '/admin'));
+    return;
+  }
   server.listen(env.port, () => {
     console.log(`\n  Awards Page running`);
     console.log(`  Admin:  http://localhost:${env.port}/admin`);
