@@ -36,14 +36,7 @@ The full feature guide is in `awards-page/README.md`. This document covers setup
 
 ## Run it locally
 
-```bash
-cd awards-page
-npm ci
-cp .env.example .env     # set username= and password= (the owner login)
-npm start                # or: npm run dev  (restarts when code changes)
-```
-
-Open `http://localhost:3000/admin` and log in with the `.env` details.
+Follow the [local setup guide for Rizelle and Claude](README.md). It includes the development login settings, hCaptcha hostname, and the command to start the builder.
 
 ## Settings (`.env`)
 

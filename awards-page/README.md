@@ -13,17 +13,9 @@ That link is the only public part of the site. Paste it into your apps, or embed
 
 Sign-in requires the service environment variables `AWARDS_HCAPTCHA_SITE_KEY` and `AWARDS_HCAPTCHA_SECRET`. Use a separate hCaptcha test key pair for local development. Production stores only session-token hashes in the database.
 
-## Run it
+## Run it locally
 
-```bash
-npm ci
-cp .env.example .env      # then fill in username= and password=
-npm start                 # or: node server.js
-```
-
-Open `http://localhost:3000/admin` and log in. On first start the builder adds a generic example draft page (`example-award`).
-
-`npm run dev` restarts the server when you edit the code.
+Follow the [local setup guide for Rizelle and Claude](../README.md). It includes the development login settings, hCaptcha hostname, and the command to start the builder.
 
 ## .env
 
