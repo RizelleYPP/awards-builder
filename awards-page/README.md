@@ -1,0 +1,195 @@
+# Awards Page
+
+Build award fan-vote pages from a form, see them live as you edit, and publish each one at a single public link:
+
+```
+https://<your-server>/vote/<link-name>
+```
+
+That link is the only public part of the site. Paste it into your apps, or embed it in an iframe. Everything else (`/admin`) needs a login: the owner login from `.env`, or an account made on the **Users** screen.
+
+- Node.js 18 or newer
+- No npm packages, no database. Pages are saved as JSON files in `data/pages/`, the awards history in `data/history.json` and accounts in `data/users.json`.
+
+## Run it
+
+```bash
+cp .env.example .env      # then fill in username= and password=
+npm start                 # or: node server.js
+```
+
+Open `http://localhost:3000/admin` and log in. On first start the builder adds a generic example draft page (`example-award`).
+
+`npm run dev` restarts the server when you edit the code.
+
+## .env
+
+| Key | What it does |
+| --- | --- |
+| `username` | Owner login name (always an Admin) |
+| `password` | Owner password |
+| `PORT` | Port to listen on (default 3000) |
+| `BASE_URL` | Public address of the server, e.g. `https://vote.example.com`. Used to show the full vote link in the builder. Leave empty to use the address you opened the admin at. |
+| `COOKIE_SECURE` | `true` when served over https |
+
+On hosts where you can't upload a `.env` file, set `ADMIN_USERNAME` / `ADMIN_PASSWORD` (and `PORT`, `BASE_URL`) as environment variables instead.
+
+## Users
+
+The `.env` login is the **owner**: always an Admin, can't be changed or removed in the builder (so there's always a way in). To change it, edit `.env` and restart.
+
+Admins add more people on the **Users** screen (sidebar):
+
+| Level | Can do |
+| --- | --- |
+| **Admin** | Everything, plus deleting vote pages and managing users |
+| **User** | Make and edit vote pages, badges and the awards history, and publish. Can't delete pages or open the Users screen |
+
+- **Add an account**: username, optional name, password (**Generate** makes a strong one) and level. Afterwards a panel shows the login details once, with **Copy login details** (builder link, username and password, ready to paste into a private message). The same panel appears after **Reset password**.
+- Each account: change its level, **Reset password**, **Turn off** (logs them out and blocks logging in until turned back on) or **Delete**. Changes apply right away, even to someone already logged in.
+- You can't lower, turn off or delete your own account; another admin has to.
+- Everyone except the owner can **Change password** from the top bar (needs their current password).
+- Passwords are stored only as scrypt hashes in `data/users.json`; at least 10 characters.
+
+## Using the builder
+
+The builder is light by default; the moon button at the top right switches it to dark (remembered in each browser). The P Awards logo files (SVG for any size, PNG, white version for dark backgrounds, and the P icon) are in `brand/`.
+
+### Templates
+
+Ready-to-use starting points (in `lib/templates.js`). Each is a complete page with sample text, colors, fonts and awards, and everything can be changed afterwards. No images are included, so each one works without uploads.
+
+| Template | Look |
+| --- | --- |
+| **Classic Gold** | Dark and gold, bold headline left, award logo right |
+| **Red Carpet** | Black and red, centered, big condensed headline, a silver nominee badge under the headline |
+| **Neon Night** | Deep purple and hot pink, modern type in normal case |
+| **Clean Light** | Light background, serif headings, narrow and centered |
+| **Awards Season** | Three award shows on one page, each with its own color; visitors pick a show |
+| **Winners Showcase** | Winning scenes and Our awards turned on, steps off, a nominee badge next to a nomination |
+| **Last Call** | Black and yellow, compact, no steps: for the final days of voting |
+
+Deadlines in a template are set a few weeks from the day you use it (Last Call: 3 days), so the countdown shows right away. To add your own template, add an entry to `TEMPLATES` in `lib/templates.js` and restart.
+
+The builder opens on the **Dashboard**: totals (vote pages, awards open for voting, next deadline, awards history; the last two are clickable), a "Voting closes soon" list (deadlines within 7 days), a "Voting just closed" list (last 30 days) with **Add to awards history** (opens that page at Fields → Awards history) or a ✓ when its show is already in the history, and a table of every vote page, last saved first, with its status, awards, next deadline, badges and last save, plus Edit / Copy link / Open buttons. Click a row to open the page. With more than 4 pages you can search and filter Live / Drafts. The **Dashboard** link at the top of the sidebar brings you back to it. Vote counts aren't shown: votes are cast on each award show's own ballot site.
+
+1. **+ New page** opens the template picker: start from a **Blank page** or one of the ready-made templates below (each card shows a live preview). Either way you get a draft.
+2. Fill in the sections. The preview on the right updates as you type (Desktop / Phone). Click **‹ Hide** (top right of the settings) for a bigger preview, and **› Show settings** to bring them back; a red dot on it means unsaved changes.
+3. Turn on **Published** and **Save**. The link at the top now works; use **Copy** to grab it. Changed your mind? **Discard changes** (next to Save, shown while you have unsaved edits) puts the page back to its last saved version.
+
+The settings are split into two tabs.
+
+**Fields tab**
+
+- **Link & status**: link name (the `<link-name>` in the URL), published on/off, browser tab title
+- **Top of page**: eyebrow, headline, intro
+- **Awards on this page**: one page can hold up to 6 award shows (for shows that run at the same time). Use **+ Add award**, click an award to edit it, and move or remove it. Each award has its own:
+  - **Award details**: full and short name, year, official ballot link, voting deadline with time zone (countdown; buttons switch to "Voting closed" by themselves when it passes), award logo (or an automatic badge), and an optional small logo for its button
+  - **Nominations**: any number, reorderable. Put the scene URL in **Note** and the nominee name becomes an underlined link to it (opens in a new tab; the address itself isn't shown); other notes show as plain text after the name
+  - **How to vote**: optional "Step by step" section (switch it off to hide the steps); steps with optional screenshots; `**bold**` supported
+- **Share strip**: show/hide, X post text and the link to share
+
+**Design tab**
+
+- **Layout & alignment**: text left or centered; award logo on the right, left, centered above the text, or hidden; page width (narrow / normal / wide); spacing between sections (compact / normal / roomy)
+- **Fonts**: heading font (18 Google Fonts), all caps or as typed, heading size (small / medium / large), body font (10 Google Fonts)
+- **With 2 or more awards**: *One at a time* (visitors pick an award with its button at the top) or *All on the page* (awards one below the other; the buttons jump to each). Direct links like `/vote/<link-name>#<award-short-name>` open a page with that award selected.
+- **Award colors**: each award's own color and the text color on its buttons
+- **Page colors**: page accent, share button text, background, cards, text, secondary text
+- **Header**: off by default (apps usually have their own); optional logo
+
+**Awards history** (sidebar, shared by every page)
+
+One list of past and recent results, entered once. Each entry: year, award show, category, scene or title, **Won** or **Nominated**, an optional scene link, an optional **badge** (shown in "Our awards") and an optional **scene thumbnail** (shown on "Winning scenes" cards; without one the card shows the badge). Entries are listed by year, one line each (picture, category, title, show, Won/Nominated); click a line to edit it and **Done** to fold it back. Search, filter by award show and by Wins / Nominations. An entry missing both a category and a title is flagged, since it can't be saved. Saved to `data/history.json` (back it up with `data/pages/`).
+
+On a page (Fields tab → **Awards history**) turn on:
+- **Winning scenes**: a card for each win with its image; the card opens the scene link.
+- **Our awards**: every win and nomination by year, newest first, with All / Wins / Nominations filters.
+- Optionally limit both to certain award shows. These sections stay on the page after voting closes.
+- **Hide this page's nominations in Our awards while voting is open** (on by default): while an award is still on the page, its own nominations are left out of Our awards and Winning scenes, since they're already in the award's box. They show up there once its voting closes.
+
+**When voting closes** (same section): by default, once an award's deadline passes everything about voting for it is removed (its nominations, countdown, steps, vote buttons and picker button). When every award on the page has closed, the page shows only a "Voting has closed" title and message (editable), Winning scenes and Our awards; the share strip and nominee badges go too. Pages already open switch over by themselves a moment after the countdown ends. Choose **Keep the page** to leave it as it was, with "Voting closed" buttons. **Preview after voting closes** shows the closed version in the builder only.
+
+**Add this page's nominations to Awards history** (same section) copies the page's nominations into the shared history: year, award (full name), category, nominee, Won/Nominated from "Won this award", the scene link from the note and the badge assigned to that nomination. They show at the top as the newest year. Running it again updates those entries instead of duplicating them (it never replaces a badge the history already has, or any scene thumbnail).
+
+A current nomination can be marked **Won this award** (Fields tab → Nominations) to show a "Winner" tag on it.
+
+**Badges tab**
+
+Make one-off award badges like the ones studios post when they're nominated: laurels, a medal (or your own emblem) and the nomination.
+
+- **+ New badge** starts from the page's first award (year, name and first nomination category).
+- **Center**: a medal with the year, a logo (upload the show's white wordmark, for example) or text, and two lines such as AWARD / NOMINEE, or **My own emblem** to put any image inside the laurels.
+- **Nomination text**: each line of the text box becomes a line on the badge.
+- **Overall look**: main finish (gold, silver, bronze or custom) and an optional background color behind the badge.
+- **Medal**: shape (circle, scalloped, hexagon, shield), rim color, inside (metal or a solid color), light ring on/off, text color, font, and sizes (Small / Medium / Large / X-Large) for the year, the middle text or logo, and the two medal lines. Text never grows past the medal's edge.
+- **Laurels**: on/off, leaf style (classic, slim, round, pointed), wreath shape (short, classic, tall), width, leaf size, number of leaves, color.
+- **Nomination text**: color (same as finish or a solid color), size, outline on/off, font.
+- Medal and laurel colors can **Match** the main finish or use their own.
+- **Download PNG**: a transparent 2400px-wide PNG.
+- Each section's header shows its current setting (Medal or Emblem, the finish, the medal shape, Laurels on/off, how many text lines), so you can see the badge's setup with the sections closed.
+- **Show on the vote page**: the badge appears on the vote page after you save. Badges sit on one line that slides sideways: swipe on phones, or use the arrows that appear on desktop when they don't all fit.
+- **Where badges show on the vote page** (one setting for the whole page, at the top of the Badges tab):
+  - **Top**: a row inside the top section, under the headline and award logo.
+  - **Nominations**: on the right side of a nomination in the award's "Our nominations" box. Each badge has a **Show it next to** checklist: tick one or more nominations (or **Select all**) and the badge appears in each of those rows; with none ticked it isn't shown. Badges stay with their nomination if you reorder awards or nominations. In the row the badge is shown without its nomination text (the category is already written there); downloads and the Top/Footer rows use the full badge.
+  - **Footer**: a row at the bottom of the page.
+
+Badges are drawn in the browser; the picture used on the vote page is saved with the page.
+
+To offer more fonts, add them to `FONTS` (and `BODY_FONTS` for body text) in `lib/page.js`.
+
+Saved changes (including publishing and unpublishing) show at the public link right away: browsers always check with the server instead of keeping an old copy.
+
+Draft or deleted pages show a "page not available" message at their link. Changing a page's link name changes its public link, so apps using the old link stop working.
+
+### Assets (image library)
+
+Every image lives in one shared library (**Assets** in the sidebar): award logos, button logos, how-to-vote screenshots, header logos, badge medal logos and emblems, and the awards history's badges and scene thumbnails.
+
+- **Upload once, reuse anywhere.** Every image field has **Upload** (adds the file to the library) and **Library** (pick an image already there, opening on the matching folder). Uploading the same picture twice keeps one copy.
+- **Folders:** Logos, Badges, Screenshots, Thumbnails, Other. Uploads from a field go to the matching folder; move an image with its folder menu.
+- **Each image shows** its type, size in pixels and file size, and **where it's used** (pages and history entries; click a page to open it). Rename by clicking its name. **Copy link** gives its public address.
+- **Search, filter** by folder and by used / not used. Drop image files anywhere on the Assets screen to upload them.
+- **Delete** (admins only) works for images nothing uses; for one still in use it tells you where to remove it first.
+- **Images saved before the library existed** stay inside their pages until an admin clicks **Move into library** on the Assets screen. Pages look the same afterwards; they just point to the library copy.
+
+Images are PNG, JPG, WebP, GIF or SVG, up to 2 MB each, checked by their contents (not just the file name). They're stored in `data/assets/` and served at `/media/<id>.<ext>`: public, like the vote pages that use them, but with unguessable addresses. Badge pictures drawn by the Badges tab are still stored with their page.
+
+## Files
+
+```
+server.js          HTTP server and routes
+lib/env.js         reads .env
+lib/page.js        page fields, defaults, validation, deadline time zones
+lib/store.js       saves pages as data/pages/<link-name>.json
+lib/render.js      turns a page into the public vote page HTML
+lib/seed.js        example page on first start
+lib/templates.js   ready-made templates for "+ New page"
+lib/assets.js      asset library: uploads, folders, where each image is used
+admin/             login page and builder UI (plain HTML/CSS/JS; theme.js = light/dark switch)
+brand/             P Awards logo files (SVG + PNG)
+lib/users.js       builder accounts (Admin / User)
+data/pages/        your pages (back this folder up)
+data/history.json  shared awards history
+data/assets/       asset library (images + index.json)
+data/users.json    builder accounts (password hashes only)
+```
+
+## Deploying
+
+Any host that runs Node works (a VPS, Render, Railway, Fly.io…). Two things to know:
+
+- **Keep `data/` on persistent storage.** Pages live there. On hosts with a temporary disk, attach a volume or the pages are lost on redeploy.
+- **Logins are kept in memory.** Restarting the server logs everyone out of the builder (accounts stay; they just log in again). Public vote links are not affected.
+
+Put it behind https and set `COOKIE_SECURE=true` and `BASE_URL`.
+
+## Routes
+
+| Route | Access |
+| --- | --- |
+| `GET /vote/<link-name>` | Public (published pages only) |
+| `GET /media/<id>.<ext>` | Public (library images) |
+| `GET /admin`, `/admin/login` | Builder and login |
+| `/admin/api/*` | Builder API (login required) |
+| `GET /healthz` | Health check, returns `ok` |
