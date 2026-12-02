@@ -29,9 +29,9 @@ if (!env.username || !env.password) {
 
 const ADMIN_DIR = path.join(__dirname, 'admin');
 const COOKIE = 'apb_session';
-const SESSION_MS = 12 * 60 * 60 * 1000;
+const sessions = require('./lib/sessions');
+const captcha = require('./lib/captcha');
 const MAX_BODY = 25 * 1024 * 1024;
-const sessions = new Map(); // token -> { exp, uid }  (uid 'owner' = the .env login)
 const failures = new Map(); // ip -> { count, until }
 const previews = new Map(); // id -> { html, exp }
 
@@ -58,19 +58,14 @@ const OWNER = () => ({ id: 'owner', username: env.username, name: '', level: 'ad
 async function currentUser(req) {
   const token = cookies(req)[COOKIE];
   if (!token) return null;
-  const sess = sessions.get(token);
-  if (!sess || sess.exp < Date.now()) { sessions.delete(token); return null; }
+  const sess = await sessions.find(token, env);
+  if (!sess) return null;
   if (sess.uid === 'owner') return OWNER();
   const u = await users.get(sess.uid);
-  if (!u || u.disabled) { sessions.delete(token); return null; }
+  if (!u || u.disabled) return null;
   return u;
 }
 
-
-// Sign an account out everywhere (after it's disabled, deleted or its password is reset).
-function endSessions(uid, keepToken) {
-  for (const [t, s] of sessions) if (s.uid === uid && t !== keepToken) sessions.delete(t);
-}
 
 function clientIp(req) {
   return (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
@@ -110,6 +105,14 @@ const ADMIN_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'same-origin',
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; frame-src 'self'; frame-ancestors 'none'; form-action 'self'",
+};
+
+const captchaHosts = 'https://hcaptcha.com https://*.hcaptcha.com';
+const LOGIN_HEADERS = {
+  ...ADMIN_HEADERS,
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Type': 'text/html; charset=utf-8',
+  'Content-Security-Policy': `default-src 'self'; script-src 'self' ${captchaHosts}; frame-src ${captchaHosts}; connect-src 'self' ${captchaHosts}; img-src 'self' data: ${captchaHosts}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com ${captchaHosts}; font-src https://fonts.gstatic.com; frame-ancestors 'none'; form-action 'self'`,
 };
 
 // Public vote pages may be embedded by your other apps, so no frame restriction here.
@@ -178,30 +181,36 @@ async function handle(req, res) {
   // Login
   if (p === '/admin/login' && m === 'GET') {
     if (await currentUser(req)) return redirect(res, '/admin');
-    return serveAdminFile(res, 'login.html', 'text/html; charset=utf-8');
+    const template = await fs.promises.readFile(path.join(ADMIN_DIR, 'login.html'), 'utf8');
+    return send(res, 200, template.replace('{{SITE_KEY}}', captcha.siteKey), LOGIN_HEADERS);
   }
   if (p === '/admin/login' && m === 'POST') {
     const ip = clientIp(req);
     const f = failures.get(ip);
     if (f && f.count >= 8 && f.until > Date.now()) return redirect(res, '/admin/login?e=locked');
     const form = new URLSearchParams(await readBody(req));
-    const name = form.get('username') || '', pw = form.get('password') || '';
-    const isOwner = same(name, env.username) & same(pw, env.password);
-    const account = isOwner ? null : await records.write(() => users.verify(name, pw));
-    if (isOwner || account) {
-      failures.delete(ip);
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, { exp: Date.now() + SESSION_MS, uid: isOwner ? 'owner' : account.id });
-      const cookie = `${COOKIE}=${token}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${isSecure(req) ? '; Secure' : ''}`;
-      return redirect(res, '/admin', { 'Set-Cookie': cookie });
-    }
-    const next = f && f.until > Date.now() ? f.count + 1 : 1;
-    failures.set(ip, { count: next, until: Date.now() + 15 * 60 * 1000 });
-    return redirect(res, '/admin/login?e=1');
+    const captchaError = await captcha.verify(form.get('h-captcha-response'), ip);
+    if (captchaError) return redirect(res, '/admin/login?e=' + captchaError);
+    return records.write(async () => {
+      const latest = failures.get(ip);
+      if (latest && latest.count >= 8 && latest.until > Date.now()) return redirect(res, '/admin/login?e=locked');
+      const name = form.get('username') || '', pw = form.get('password') || '';
+      const isOwner = same(name, env.username) & same(pw, env.password);
+      const account = isOwner ? null : await users.verify(name, pw);
+      if (isOwner || account) {
+        const session = await sessions.create(isOwner ? 'owner' : account.id, form.get('remember') === 'on', env);
+        failures.delete(ip);
+        const cookie = `${COOKIE}=${session.token}; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=${session.maxAge}${isSecure(req) ? '; Secure' : ''}`;
+        return redirect(res, '/admin', { 'Set-Cookie': cookie });
+      }
+      const next = latest && latest.until > Date.now() ? latest.count + 1 : 1;
+      failures.set(ip, { count: next, until: Date.now() + 15 * 60 * 1000 });
+      return redirect(res, '/admin/login?e=1');
+    });
   }
   if (p === '/admin/logout' && m === 'POST') {
-    sessions.delete(cookies(req)[COOKIE]);
-    return redirect(res, '/admin/login?bye=1', { 'Set-Cookie': `${COOKIE}=; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=0` });
+    await records.write(() => sessions.revoke(cookies(req)[COOKIE]));
+    return redirect(res, '/admin/login?bye=1', { 'Set-Cookie': `${COOKIE}=; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=0` });
   }
 
   // Everything else under /admin needs a session
@@ -290,7 +299,7 @@ async function apiRoute(req, res, p, m, me, body) {
   if (p === '/me/password' && m === 'PUT') {
     if (me.owner) return json(res, 400, { error: 'The owner login is set in the .env file. Change it there and restart the server.' });
     await users.changeOwnPassword(me.id, body.current, body.password);
-    endSessions(me.id, cookies(req)[COOKIE]); // sign out its other browsers
+    await sessions.revokeUser(me.id, cookies(req)[COOKIE]); // sign out its other browsers
     return json(res, 200, { ok: true });
   }
 
@@ -308,13 +317,13 @@ async function apiRoute(req, res, p, m, me, body) {
         const changes = {};
         for (const k of ['username', 'name', 'level', 'disabled', 'password']) if (k in body) changes[k] = body[k];
         const user = await users.update(id, changes, env.username);
-        if (changes.disabled || changes.password) endSessions(id, id === me.id ? cookies(req)[COOKIE] : null);
+        if (changes.disabled || changes.password) await sessions.revokeUser(id, id === me.id ? cookies(req)[COOKIE] : null);
         return json(res, 200, { user });
       }
       if (m === 'DELETE') {
         if (id === me.id) return json(res, 400, { error: 'You can\u2019t delete your own account.' });
         await users.remove(id);
-        endSessions(id);
+        await sessions.revokeUser(id);
         return json(res, 200, { ok: true });
       }
     }
@@ -416,11 +425,12 @@ const server = http.createServer((req, res) => {
 // Drop expired sessions now and then.
 setInterval(() => {
   const now = Date.now();
-  for (const [t, s] of sessions) if (s.exp < now) sessions.delete(t);
+  records.write(sessions.prune).catch(err => console.error('Session cleanup failed:', err.code || err.name));
   for (const [id, v] of previews) if (v.exp < now) previews.delete(id);
 }, 5 * 60 * 1000).unref();
 
 async function start() {
+  if (process.env.AWARDS_DB_NAME && !captcha.siteKey) throw Error('Configure the awards hCaptcha key pair');
   await records.initialize(objects);
   await assets.recover();
   await require('./lib/seed').seedIfEmpty();

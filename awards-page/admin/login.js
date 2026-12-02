@@ -6,6 +6,12 @@
   document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
 })();
 
+function captchaUnavailable() {
+  var error = document.getElementById('error');
+  error.textContent = 'Verification could not load. Refresh the page and try again.';
+  error.hidden = false;
+}
+
 // Show / hide the password.
 (function () {
   var btn = document.getElementById('pw-toggle');
@@ -39,7 +45,15 @@
   var user = document.getElementById('username');
   var btn = document.getElementById('login-btn');
   if (!form) return;
-  form.addEventListener('submit', function () {
+  form.addEventListener('submit', function (event) {
+    var response = form.querySelector('[name="h-captcha-response"]');
+    if (!response || !response.value) {
+      event.preventDefault();
+      var error = document.getElementById('error');
+      error.textContent = 'Complete the verification before logging in.';
+      error.hidden = false;
+      return;
+    }
     try { sessionStorage.setItem('apb-login-user', user.value); } catch (e) {}
     btn.disabled = true;
     btn.textContent = 'Logging in…';
@@ -60,6 +74,9 @@
     if (e === 'expired') {
       note.textContent = 'Your session ended. Log in again to keep working.';
       note.hidden = false;
+    } else if (e === 'captcha' || e === 'unavailable') {
+      err.textContent = e === 'captcha' ? 'Complete the verification and try again.' : 'Verification is temporarily unavailable. Please try again.';
+      err.hidden = false;
     } else {
       err.textContent = e === 'locked'
         ? 'Too many wrong tries. Wait 15 minutes, then try again.'

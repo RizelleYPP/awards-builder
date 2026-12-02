@@ -129,8 +129,8 @@ admin/login.*      login page
 1. **Use https.** Put the app behind a proxy or host that provides https, then set `COOKIE_SECURE=true` and `BASE_URL`.
 2. **For file-backed deployments, keep `data/` on persistent storage** (a volume on Render, Railway, Fly.io and similar hosts). Otherwise every redeploy loses all pages.
 3. **Back up production storage.** Include the database and the awards object prefix. File-backed deployments need a backup of `data/`.
-4. **Expect logouts on restart.** Builder logins are kept in memory, so a restart or redeploy logs everyone out of the builder. Accounts stay, and public vote links aren't affected. If you run several instances, move sessions to a shared store first.
-5. **Run a single instance.** Sessions, preview tokens and the write queue are process-local.
+4. Builder sessions survive restarts. A regular login lasts 12 hours. Selecting **Remember me** keeps that device signed in for 30 days. Logout revokes its session.
+5. **Run a single instance.** Preview tokens and the write queue are process-local.
 6. **Embedding:** vote pages can be put in an iframe. The builder can't be framed.
 
 ## Moving existing content from the current server

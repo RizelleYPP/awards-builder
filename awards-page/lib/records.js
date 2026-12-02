@@ -10,6 +10,7 @@ const pool = database && mysql.createPool({
   charset: 'utf8mb4', connectionLimit: 6,
 });
 const layouts = {
+  sessions: ['sessions.json', 'sessions'],
   users: ['users.json', 'users'], assets: ['assets/index.json', 'assets'], history: ['history.json', 'entries'],
 };
 function readFile(name, fallback) {

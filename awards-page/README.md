@@ -11,6 +11,8 @@ That link is the only public part of the site. Paste it into your apps, or embed
 - Node.js 20 or newer
 - Production uses MariaDB/MySQL for builder records and S3-compatible object storage for library images. Local development can use the JSON and image files in `data/`.
 
+Sign-in requires the service environment variables `AWARDS_HCAPTCHA_SITE_KEY` and `AWARDS_HCAPTCHA_SECRET`. Use a separate hCaptcha test key pair for local development. Production stores only session-token hashes in the database.
+
 ## Run it
 
 ```bash
@@ -188,7 +190,7 @@ Use one application instance. At first database-backed startup it imports the le
 For local file-backed development:
 
 - **Keep `data/` on persistent storage.** Pages live there. On hosts with a temporary disk, attach a volume or the pages are lost on redeploy.
-- **Logins are kept in memory.** Restarting the server logs everyone out of the builder (accounts stay; they just log in again). Public vote links are not affected.
+- Builder sessions survive restarts. A regular login lasts 12 hours. Selecting **Remember me** keeps that device signed in for 30 days. Logout revokes its session.
 
 Put it behind https and set `COOKIE_SECURE=true` and `BASE_URL`.
 
