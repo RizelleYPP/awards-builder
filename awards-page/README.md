@@ -143,7 +143,7 @@ Every image lives in one shared library (**Assets** in the sidebar): award logos
 
 - **Upload once, reuse anywhere.** Every image field has **Upload** (adds the file to the library) and **Library** (pick an image already there, opening on the matching folder). Uploading the same picture twice keeps one copy.
 - **Folders:** Logos, Badges, Screenshots, Thumbnails, Other. Uploads from a field go to the matching folder; move an image with its folder menu.
-- **Each image shows** its type, size in pixels and file size, and **where it's used** (pages and history entries; click a page to open it). Rename by clicking its name. **Copy link** gives its public address.
+- **Each image shows** its type, size in pixels and file size, and **where it's used** (pages and history entries; click a page to open it). Rename by clicking its name. **Copy link** gives its thumbnail CDN address in production or its local address during development.
 - **Search, filter** by folder and by used / not used. Drop image files anywhere on the Assets screen to upload them.
 - **Delete** (admins only) works for images nothing uses; for one still in use it tells you where to remove it first.
 - **Images saved before the library existed** stay inside their pages until an admin clicks **Move into library** on the Assets screen. Pages look the same afterwards; they just point to the library copy.
@@ -175,7 +175,7 @@ data/users.json    builder accounts (password hashes only)
 Install the locked dependencies with `npm ci`. For database-backed deployment, apply `sql/schema.sql` to a dedicated schema. Grant the runtime account SELECT, INSERT, UPDATE and DELETE on that schema. Supply these settings through the service environment:
 
 - `AWARDS_DB_NAME`, `AWARDS_DB_USER`, `AWARDS_DB_PASSWORD`, and either `AWARDS_DB_SOCKET` or `AWARDS_DB_HOST`.
-- `AWARDS_S3_BUCKET`, `AWARDS_S3_REGION`, `AWARDS_S3_ENDPOINT`, `AWARDS_S3_KEY`, and `AWARDS_S3_SECRET`. The app stores images under `awards-builder/assets/` and serves them through the existing `/media/` URLs.
+- `AWARDS_S3_BUCKET`, `AWARDS_S3_REGION`, `AWARDS_S3_ENDPOINT`, `AWARDS_S3_KEY`, and `AWARDS_S3_SECRET`. The app stores originals under `awards-builder/assets/` and serves them through the existing `/media/` URLs. In the PAYSITE bucket, shareable images go under `thumbs/awards-builder/assets/`. Copy link uses `https://thumbs.paysite.com/awards-builder/assets/`. SVGs share as PNGs and retain their original format inside the builder.
 
 Use one application instance. At first database-backed startup it imports the legacy data directory. Existing media are copied and verified before the import commits. A migration marker prevents repeat imports. Back up the database and object prefix together. The owner login and session settings still come from the environment.
 

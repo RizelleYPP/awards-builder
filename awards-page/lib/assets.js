@@ -15,7 +15,7 @@ const DATA_RE = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,([A-Za-z0-
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 const urlOf = (a) => `/media/${a.id}.${a.ext}`;
-const pub = (a) => ({ ...a, url: urlOf(a) });
+const pub = ({ cdnPublished, ...asset }) => ({ ...asset, url: urlOf(asset), shareUrl: objects.shareUrl(asset) });
 
 // The file really is the image type it claims (checked by its first bytes, not its name).
 function sniff(buf, type) {
@@ -88,7 +88,12 @@ async function add({ data, name, folder }, by = '') {
   // A pending row reserves the hash and key until both stores confirm the upload.
   // A retry of the same bytes reuses that key after an interrupted write.
   await records.save('assets', { ...a, pending: 'upload' }, same?.id);
-  await objects.put(objects.filename(a), buf, type);
+  const filename = objects.filename(a);
+  await objects.put(filename, buf, type);
+  if (objects.useCdn) {
+    await objects.publish(filename, buf, type);
+    a.cdnPublished = true;
+  }
   await records.save('assets', a, a.id);
   return { asset: pub(a), existing: false };
 }
@@ -117,7 +122,15 @@ async function remove(id) {
 }
 async function recover() {
   for (const a of await records.list('assets')) {
-    if (a.pending) await remove(a.id);
+    if (a.pending) {
+      await remove(a.id);
+    } else if (objects.useCdn && !a.cdnPublished) {
+      const name = objects.filename(a);
+      const bytes = await objects.get(name);
+      if (crypto.createHash('sha256').update(bytes).digest('hex') !== a.hash) throw Error('Asset checksum mismatch: ' + name);
+      await objects.publish(name, bytes, a.type);
+      await records.save('assets', { ...a, cdnPublished: true }, a.id);
+    }
   }
 }
 async function file(name, head) {

@@ -29,6 +29,7 @@ test('durable builder operations preserve media links, accounts, and history', a
     assert.match(first.header.logo, /^\/media\//);
     const dup = await assets.add({name:'copy', data});
     assert.equal(dup.existing, true);
+    assert.equal(dup.asset.shareUrl, first.header.logo);
     assert.equal((await assets.file(first.header.logo.slice(7))).body.toString(), Buffer.from(data.split(',')[1], 'base64').toString());
     await store.save({...first, slug:'second'}, 'first');
     assert.equal(await store.get('first'), null);

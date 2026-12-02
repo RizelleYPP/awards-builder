@@ -2106,7 +2106,7 @@ function renderAssets() {
             w.kind === 'page' ? h('button', { class: 'linkish', type: 'button', onclick: () => openPage(w.slug) }, w.name) : h('span', {}, `${w.name} (history)`)]),
             where.length > 3 ? ` and ${where.length - 3} more` : ''] : 'Not used anywhere'),
         h('div', { class: 'asset-actions' },
-          h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: () => copyText(location.origin + a.url) }, 'Copy link'),
+          h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: () => copyText(new URL(a.shareUrl || a.url, location.origin).href) }, 'Copy link'),
           isAdmin() ? h('button', { class: 'btn btn-sm btn-quiet btn-quiet-danger', type: 'button', disabled: where.length > 0,
             title: where.length ? 'Remove it from the pages that use it first' : 'Delete this image', onclick: async () => {
               if (!confirm(`Delete "${a.name}" from the library? This can't be undone.`)) return;
