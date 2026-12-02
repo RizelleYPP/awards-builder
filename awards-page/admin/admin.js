@@ -1400,6 +1400,8 @@ function relTime(iso) {
 }
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+const dashFooter = () => h('footer', { class: 'dash-footer' }, 'Powered by ', h('b', {}, 'Paysite'));
+
 function renderDashboard() {
   const el = $('#dashboard');
   const pages = state.pages;
@@ -1472,7 +1474,7 @@ function renderDashboard() {
     el.replaceChildren(hero, h('div', { class: 'dash-empty' },
       h('h2', {}, 'No vote pages yet'),
       h('p', {}, 'Make your first page: add the award, your nominations and the ballot link, then publish it to get a link for your apps.'),
-      h('button', { class: 'btn btn-primary', type: 'button', onclick: openNewPage }, '+ New page')));
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: openNewPage }, '+ New page')), dashFooter());
     return;
   }
 
@@ -1544,7 +1546,8 @@ function renderDashboard() {
         h('tbody', {}, rows))));
 
   el.replaceChildren(...[hero, tiles, soonBox, closedBox, table].filter(Boolean), // the boxes are null when there's nothing in them
-    h('p', { class: 'dash-note' }, 'Votes are cast on each award show’s own ballot site, so vote counts aren’t available here.'));
+    h('p', { class: 'dash-note' }, 'Votes are cast on each award show’s own ballot site, so vote counts aren’t available here.'),
+    dashFooter());
 }
 
 // Opens a page on the Fields tab with one section open and in view (e.g. "Awards history").
