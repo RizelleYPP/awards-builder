@@ -356,9 +356,9 @@ function validateBadges(list) {
     if (!id || ids.has(id)) id = Math.random().toString(36).slice(2, 10);
     ids.add(id);
     const png = image(b.png, L('Picture'));
-    if (png && !png.startsWith('data:image/png')) throw bad(`${L('Picture')} must be a PNG.`);
+    if (png && !(png.startsWith('data:image/png') || (MEDIA_RE.test(png) && png.endsWith('.png')))) throw bad(`${L('Picture')} must be a PNG.`);
     const pngCompact = image(b.pngCompact, L('Compact picture'));
-    if (pngCompact && !pngCompact.startsWith('data:image/png')) throw bad(`${L('Compact picture')} must be a PNG.`);
+    if (pngCompact && !(pngCompact.startsWith('data:image/png') || (MEDIA_RE.test(pngCompact) && pngCompact.endsWith('.png')))) throw bad(`${L('Compact picture')} must be a PNG.`);
     return {
       id,
       name: str(b.name, 60, L('Name')) || `Badge ${i + 1}`,

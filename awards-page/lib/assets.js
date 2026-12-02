@@ -1,15 +1,9 @@
 'use strict';
-// Unified asset library: every uploaded image (award logos, emblems, screenshots, badges, scene thumbnails)
-// lives here once and is reused by any page or history entry. Files are in data/assets/files/,
-// the list (names, folders, sizes) in data/assets/index.json. Pages point to an asset by its
-// public address, /media/<id>.<ext>, so replacing nothing in the page is needed when it's reused.
-const fs = require('fs');
-const path = require('path');
+// Library metadata is separate from the immutable image bytes.
+const records = require('./records');
+const objects = require('./objects');
 const crypto = require('crypto');
 
-const DIR = path.join(__dirname, '..', 'data', 'assets');
-const FILES = path.join(DIR, 'files');
-const INDEX = path.join(DIR, 'index.json');
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ASSETS = 1000;
 const FOLDERS = ['logos', 'badges', 'screenshots', 'thumbnails', 'other'];
@@ -19,16 +13,6 @@ const MEDIA_RE = /^\/media\/([a-f0-9]{16})\.(png|jpg|webp|gif|svg)$/;
 const DATA_RE = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,([A-Za-z0-9+/=]+)$/;
 
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
-
-function read() {
-  try { const d = JSON.parse(fs.readFileSync(INDEX, 'utf8')); return Array.isArray(d.assets) ? d.assets : []; } catch { return []; }
-}
-function write(list) {
-  fs.mkdirSync(DIR, { recursive: true });
-  const tmp = INDEX + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ assets: list, updatedAt: new Date().toISOString() }, null, 2));
-  fs.renameSync(tmp, INDEX);
-}
 
 const urlOf = (a) => `/media/${a.id}.${a.ext}`;
 const pub = (a) => ({ ...a, url: urlOf(a) });
@@ -73,11 +57,16 @@ function dimensions(buf, type) {
 const cleanName = (n) => String(n || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) || 'Image';
 const cleanFolder = (f) => (FOLDERS.includes(f) ? f : 'other');
 
-function list() { return read().map(pub); }
-function get(id) { const a = read().find((x) => x.id === id); return a ? pub(a) : null; }
+async function list() {
+  return (await records.list('assets')).filter(a => !a.pending).map(pub);
+}
+async function get(id) {
+  const asset = await records.get('assets', id);
+  return asset && !asset.pending ? pub(asset) : null;
+}
 
 // Adds an image from a data: URL. The same picture uploaded twice is kept once (matched by its contents).
-function add({ data, name, folder }, by = '') {
+async function add({ data, name, folder }, by = '') {
   const m = DATA_RE.exec(String(data || ''));
   if (!m) throw bad('Upload a PNG, JPG, WebP, GIF or SVG image.');
   const type = m[1];
@@ -86,48 +75,57 @@ function add({ data, name, folder }, by = '') {
   if (buf.length > MAX_BYTES) throw bad('That image is over 2 MB. Use a smaller one.');
   if (!sniff(buf, type)) throw bad('That file isn’t the image type it says it is.');
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
-  const all = read();
-  const same = all.find((a) => a.hash === hash);
-  if (same) return { asset: pub(same), existing: true };
-  if (all.length >= MAX_ASSETS) throw bad(`The library holds up to ${MAX_ASSETS} images. Delete some you don't use.`);
+  const same = await records.byLookup('assets', hash);
+  if (same && !same.pending) return { asset: pub(same), existing: true };
+  if (!same && await records.count('assets') >= MAX_ASSETS) throw bad(`The library holds up to ${MAX_ASSETS} images. Delete some you don't use.`);
   const a = {
-    id: crypto.randomBytes(8).toString('hex'),
+    id: same?.id || crypto.randomBytes(8).toString('hex'),
     ext: TYPES[type], type, size: buf.length, hash,
     ...(dimensions(buf, type) || {}),
     name: cleanName(name), folder: cleanFolder(folder),
     createdAt: new Date().toISOString(), by: String(by || '').slice(0, 40),
   };
-  fs.mkdirSync(FILES, { recursive: true });
-  fs.writeFileSync(path.join(FILES, `${a.id}.${a.ext}`), buf);
-  all.push(a);
-  write(all);
+  // A pending row reserves the hash and key until both stores confirm the upload.
+  // A retry of the same bytes reuses that key after an interrupted write.
+  await records.save('assets', { ...a, pending: 'upload' }, same?.id);
+  await objects.put(objects.filename(a), buf, type);
+  await records.save('assets', a, a.id);
   return { asset: pub(a), existing: false };
 }
 
-function update(id, { name, folder }) {
-  const all = read();
-  const a = all.find((x) => x.id === id);
-  if (!a) throw bad('Image not found.', 404);
+async function storeImages(slots) {
+  for (const [object, field, name, folder] of slots) {
+    const { asset } = await add({ data: object[field], name, folder });
+    object[field] = asset.url;
+  }
+}
+async function update(id, { name, folder }) {
+  const a = await records.get('assets', id);
+  if (!a || a.pending) throw bad('Image not found.', 404);
   if (name !== undefined) a.name = cleanName(name);
   if (folder !== undefined) a.folder = cleanFolder(folder);
-  write(all);
+  await records.save('assets', a, id);
   return pub(a);
 }
 
-function remove(id) {
-  const all = read();
-  const a = all.find((x) => x.id === id);
+async function remove(id) {
+  const a = await records.get('assets', id);
   if (!a) throw bad('Image not found.', 404);
-  write(all.filter((x) => x !== a));
-  try { fs.unlinkSync(path.join(FILES, `${a.id}.${a.ext}`)); } catch {}
+  await records.save('assets', { ...a, pending: 'delete' }, id);
+  await objects.remove(objects.filename(a));
+  await records.remove('assets', id);
 }
-
-// For the public /media/<id>.<ext> route.
-function file(name) {
-  const m = /^([a-f0-9]{16})\.(png|jpg|webp|gif|svg)$/.exec(name);
+async function recover() {
+  for (const a of await records.list('assets')) {
+    if (a.pending) await remove(a.id);
+  }
+}
+async function file(name, head) {
+  const m = MEDIA_RE.exec('/media/' + name);
   if (!m) return null;
-  const a = read().find((x) => x.id === m[1] && x.ext === m[2]);
-  return a ? { path: path.join(FILES, `${a.id}.${a.ext}`), type: EXT_TYPES[a.ext] } : null;
+  const a = await get(m[1]);
+  if (!a || a.ext !== m[2]) return null;
+  return { body: head ? '' : await objects.get(objects.filename(a)), type: EXT_TYPES[a.ext], size: a.size };
 }
 
 // Where each image is used: { id: [{ kind: 'page'|'history', slug?, name }] }.
@@ -144,4 +142,4 @@ function usage(pages, historyEntries) {
   return out;
 }
 
-module.exports = { list, get, add, update, remove, file, usage, FOLDERS, MEDIA_RE, DATA_RE, MAX_BYTES };
+module.exports = { storeImages, recover, list, get, add, update, remove, file, usage, FOLDERS, MEDIA_RE, DATA_RE, MAX_BYTES };

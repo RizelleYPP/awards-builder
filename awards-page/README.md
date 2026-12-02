@@ -8,12 +8,13 @@ https://<your-server>/vote/<link-name>
 
 That link is the only public part of the site. Paste it into your apps, or embed it in an iframe. Everything else (`/admin`) needs a login: the owner login from `.env`, or an account made on the **Users** screen.
 
-- Node.js 18 or newer
-- No npm packages, no database. Pages are saved as JSON files in `data/pages/`, the awards history in `data/history.json` and accounts in `data/users.json`.
+- Node.js 20 or newer
+- Production uses MariaDB/MySQL for builder records and S3-compatible object storage for library images. Local development can use the JSON and image files in `data/`.
 
 ## Run it
 
 ```bash
+npm ci
 cp .env.example .env      # then fill in username= and password=
 npm start                 # or: node server.js
 ```
@@ -153,7 +154,7 @@ Every image lives in one shared library (**Assets** in the sidebar): award logos
 - **Delete** (admins only) works for images nothing uses; for one still in use it tells you where to remove it first.
 - **Images saved before the library existed** stay inside their pages until an admin clicks **Move into library** on the Assets screen. Pages look the same afterwards; they just point to the library copy.
 
-Images are PNG, JPG, WebP, GIF or SVG, up to 2 MB each, checked by their contents (not just the file name). They're stored in `data/assets/` and served at `/media/<id>.<ext>`: public, like the vote pages that use them, but with unguessable addresses. Badge pictures drawn by the Badges tab are still stored with their page.
+Images are PNG, JPG, WebP, GIF or SVG, up to 2 MB each, checked by their contents (not just the file name). They're stored in `data/assets/` and served at `/media/<id>.<ext>`: public, like the vote pages that use them, but with unguessable addresses. Saving a page also stores its rendered badge pictures in the library.
 
 ## Files
 
@@ -177,7 +178,14 @@ data/users.json    builder accounts (password hashes only)
 
 ## Deploying
 
-Any host that runs Node works (a VPS, Render, Railway, Fly.io…). Two things to know:
+Install the locked dependencies with `npm ci`. For database-backed deployment, apply `sql/schema.sql` to a dedicated schema. Grant the runtime account SELECT, INSERT, UPDATE and DELETE on that schema. Supply these settings through the service environment:
+
+- `AWARDS_DB_NAME`, `AWARDS_DB_USER`, `AWARDS_DB_PASSWORD`, and either `AWARDS_DB_SOCKET` or `AWARDS_DB_HOST`.
+- `AWARDS_S3_BUCKET`, `AWARDS_S3_REGION`, `AWARDS_S3_ENDPOINT`, `AWARDS_S3_KEY`, and `AWARDS_S3_SECRET`. The app stores images under `awards-builder/assets/` and serves them through the existing `/media/` URLs.
+
+Use one application instance. At first database-backed startup it imports the legacy data directory. Existing media are copied and verified before the import commits. A migration marker prevents repeat imports. Back up the database and object prefix together. The owner login and session settings still come from the environment.
+
+For local file-backed development:
 
 - **Keep `data/` on persistent storage.** Pages live there. On hosts with a temporary disk, attach a volume or the pages are lost on redeploy.
 - **Logins are kept in memory.** Restarting the server logs everyone out of the builder (accounts stay; they just log in again). Public vote links are not affected.

@@ -1,13 +1,12 @@
 'use strict';
 // Shared awards history: past and recent results (wins and nominations), entered once in the
 // builder's "Awards history" screen and shown on any vote page that turns it on.
-// Stored as one file, data/history.json (no database).
-const fs = require('fs');
-const path = require('path');
+const { historySlots } = require('./imageSlots');
+const assets = require('./assets');
+const records = require('./records');
 const crypto = require('crypto');
 const { str, url, image, bad } = require('./page');
 
-const FILE = path.join(__dirname, '..', 'data', 'history.json');
 const MAX_ENTRIES = 500;
 const RESULTS = ['won', 'nominated'];
 const ID_RE = /^[a-z0-9]{1,24}$/;
@@ -25,11 +24,8 @@ function migrate(e) {
   return { ...rest, badge: rest.badge ?? image ?? null, thumb: rest.thumb ?? null };
 }
 
-function read() {
-  try {
-    const data = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    return Array.isArray(data.entries) ? data.entries.map(migrate) : [];
-  } catch { return []; }
+async function read() {
+  return ((await records.get('history', 'shared')) || []).map(migrate);
 }
 
 // Newest first; within a year, wins before nominations, then by show and category.
@@ -67,14 +63,14 @@ function validate(list) {
   });
 }
 
-function list() { return sorted(read()); }
+async function list() { return sorted(await read()); }
 
 // Adds a page's current nominations to the history. An entry already there (same year, show,
 // category and nominee) is updated instead of added twice: its result and link follow the page,
 // and it only gets the page's badge if it has none yet. Scene thumbnails are never touched.
-function importEntries(incoming) {
+async function importEntries(incoming) {
   const key = (e) => [e.year, e.show, e.category, e.title].map((x) => String(x || '').trim().toLowerCase()).join('|');
-  const current = read();
+  const current = await read();
   const byKey = new Map(current.map((e) => [key(e), e]));
   let added = 0, updated = 0;
   for (const raw of validate(incoming)) {
@@ -90,15 +86,14 @@ function importEntries(incoming) {
       added++;
     }
   }
-  return { entries: save(current), added, updated };
+  return { entries: await save(current), added, updated };
 }
 
-function save(entries) {
+async function save(entries) {
   const clean = sorted(validate(entries));
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
-  const tmp = FILE + '.' + process.pid + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ entries: clean, updatedAt: new Date().toISOString() }, null, 2));
-  fs.renameSync(tmp, FILE);
+  await assets.storeImages(historySlots(clean));
+  const previous = await records.get('history', 'shared');
+  await records.save('history', clean, previous ? 'shared' : null);
   return clean;
 }
 

@@ -8,8 +8,8 @@ https://<your-server>/vote/<link-name>
 
 That link is the only public part of the site. It can be pasted into the apps or embedded in an iframe.
 
-- **Stack:** Node.js 18+. No npm packages, no build step, no database.
-- **Storage:** JSON files in `data/`. Pages, the shared awards history, the image library and the builder accounts all live there.
+- **Stack:** Node.js 20+. Install the locked dependencies with `npm ci`.
+- **Storage:** Production uses MariaDB and the PAYSITE object bucket. Local development can use files in `data/`. See the deployment section of `awards-page/README.md` for environment settings and legacy migration.
 - **Size:** about 4,800 lines of plain JavaScript, plus HTML and CSS.
 
 The full feature guide is in `awards-page/README.md`. This document covers setup, structure and what to look at before going live.
@@ -38,6 +38,7 @@ The full feature guide is in `awards-page/README.md`. This document covers setup
 
 ```bash
 cd awards-page
+npm ci
 cp .env.example .env     # set username= and password= (the owner login)
 npm start                # or: npm run dev  (restarts when code changes)
 ```
@@ -126,10 +127,10 @@ admin/login.*      login page
 ## Before going live
 
 1. **Use https.** Put the app behind a proxy or host that provides https, then set `COOKIE_SECURE=true` and `BASE_URL`.
-2. **Keep `data/` on persistent storage** (a volume on Render, Railway, Fly.io and similar hosts). Otherwise every redeploy loses all pages.
-3. **Back up `data/` regularly.** Everything lives there: pages, history, images and accounts.
+2. **For file-backed deployments, keep `data/` on persistent storage** (a volume on Render, Railway, Fly.io and similar hosts). Otherwise every redeploy loses all pages.
+3. **Back up production storage.** Include the database and the awards object prefix. File-backed deployments need a backup of `data/`.
 4. **Expect logouts on restart.** Builder logins are kept in memory, so a restart or redeploy logs everyone out of the builder. Accounts stay, and public vote links aren't affected. If you run several instances, move sessions to a shared store first.
-5. **Run a single instance.** It saves to local JSON files, so two instances would each have their own data and overwrite each other.
+5. **Run a single instance.** Sessions, preview tokens and the write queue are process-local.
 6. **Embedding:** vote pages can be put in an iframe. The builder can't be framed.
 
 ## Moving existing content from the current server

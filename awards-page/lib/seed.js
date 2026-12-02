@@ -3,8 +3,8 @@
 const store = require('./store');
 const { defaults } = require('./page');
 
-function seedIfEmpty() {
-  if (store.list().length) return;
+async function seedIfEmpty() {
+  if ((await store.list()).length) return;
   const p = defaults('example-award');
   p.meta.pageTitle = 'Vote for us at the Fan Choice Awards';
   p.hero.subtitle = "We're nominated at the Fan Choice Awards. Voting is open now, and it takes about a minute.";
@@ -28,7 +28,7 @@ function seedIfEmpty() {
     ],
   }];
   p.share.text = 'I voted! Show some love at the Fan Choice Awards 🗳️';
-  store.save(p, null);
+  await store.save(p, null);
   console.log('  Added an example draft page: example-award');
 }
 
