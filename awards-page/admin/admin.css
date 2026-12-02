@@ -837,4 +837,10 @@ details.sec[open]>summary::after{content:"";transform:rotate(225deg) translate(-
 
 .remember-login{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
 .remember-login input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
-.login .h-captcha{min-height:140px}
+.login .h-captcha{min-height:78px}
+.login .h-captcha iframe{display:block}
+@media(max-width:416px){
+  /* Keep the horizontal widget at its native width on narrow phones. */
+  .login-body{grid-template-columns:minmax(0,1fr);padding-inline:clamp(4px,calc((100vw - 304px) / 4),24px)}
+  .login{padding-inline:clamp(4px,calc((100vw - 304px) / 4),32px)}
+}
