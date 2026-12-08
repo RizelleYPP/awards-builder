@@ -13,6 +13,7 @@ async function list() {
 function summary(p) {
   return {
     slug: p.slug,
+    owner: p.owner || '', // account id of whoever made it ('owner' = the .env login); empty = admins only
     name: pageName(p),
     awardCount: p.awards.length,
     published: !!p.published,
@@ -40,13 +41,16 @@ async function get(slug) {
 async function exists(slug) { return !!(await get(slug)); }
 
 // Saves a page. `oldSlug` is the slug it was loaded under (for renames); null when creating.
-async function save(input, oldSlug) {
+// `owner` (account id) is set when a page is made; edits keep the page's existing owner.
+async function save(input, oldSlug, owner) {
   const page = validate(input);
   if (page.slug !== oldSlug && await exists(page.slug)) {
     throw Object.assign(new Error(`The link name "${page.slug}" is already used by another page.`), { status: 409 });
   }
   await assets.storeImages(imageSlots(page));
-  page.createdAt = (oldSlug && (await get(oldSlug))?.createdAt) || new Date().toISOString();
+  const before = oldSlug ? await get(oldSlug) : null;
+  page.createdAt = before?.createdAt || new Date().toISOString();
+  page.owner = owner !== undefined ? String(owner || '') : (before?.owner || '');
   page.updatedAt = new Date().toISOString();
   await records.save('pages', page, oldSlug);
   return page;

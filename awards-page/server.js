@@ -275,6 +275,8 @@ async function api(req, res, p, m, me) {
 async function apiRoute(req, res, p, m, me, body) {
   const isAdmin = me.level === 'admin';
   const canAdvanced = isAdmin || !!me.advanced;
+  // Each User only sees the vote pages they made. Admins see every page.
+  const canSee = (pg) => !!pg && (isAdmin || (pg.owner && pg.owner === me.id));
   const adminOnly = () => json(res, 403, { error: 'Only admins can do that.' });
   const voteBase = `${baseUrl(req)}/vote/`;
 
@@ -290,7 +292,15 @@ async function apiRoute(req, res, p, m, me, body) {
       maxHistory: history.MAX_ENTRIES,
     });
   }
-  if (p === '/pages' && m === 'GET') return json(res, 200, { pages: await store.list() });
+  if (p === '/pages' && m === 'GET') {
+    let pages = (await store.list()).filter(canSee);
+    if (isAdmin) { // show admins who made each page
+      const names = new Map((await users.list()).map((u) => [u.id, u.name || u.username]));
+      names.set('owner', env.username);
+      pages = pages.map((pg) => ({ ...pg, ownerName: names.get(pg.owner) || '' }));
+    }
+    return json(res, 200, { pages });
+  }
   // Ready-made starting points for "+ New page", each with its full sample page (for the picker's previews).
   if (p === '/templates' && m === 'GET') return json(res, 200, { templates: templates.list().map((t) => ({ ...t, page: templates.build(t.id, t.id) })) });
 
@@ -299,6 +309,10 @@ async function apiRoute(req, res, p, m, me, body) {
     const pages = (await store.all()).map((pg) => ({ ...pg, name: pageName(pg) }));
     const entries = await history.list();
     const used = assets.usage(pages, entries);
+    if (!isAdmin) { // don't show Users the names of other people's pages
+      const mine = new Set(pages.filter(canSee).map((pg) => pg.slug));
+      for (const id of Object.keys(used)) used[id] = used[id].filter((w) => w.kind !== 'page' || mine.has(w.slug));
+    }
     const pending = countInlineImages(pages, entries);
     return json(res, 200, { assets: (await assets.list()).map((a) => ({ ...a, usedBy: used[a.id] || [] })), folders: assets.FOLDERS, inline: pending });
   }
@@ -372,12 +386,12 @@ async function apiRoute(req, res, p, m, me, body) {
       if (!page) return json(res, 400, { error: 'Unknown template.' });
     } else if (body.copyFrom) {
       const src = await store.get(body.copyFrom);
-      if (!src) return json(res, 404, { error: 'Page to copy not found.' });
+      if (!canSee(src)) return json(res, 404, { error: 'Page to copy not found.' });
       page = { ...src, slug, published: false };
     } else {
       page = defaults(slug);
     }
-    return json(res, 201, { page: await store.save(page, null) });
+    return json(res, 201, { page: await store.save(page, null, me.id) });
   }
 
   if (p === '/preview' && m === 'POST') {
@@ -395,7 +409,7 @@ async function apiRoute(req, res, p, m, me, body) {
   if (one) {
     const slug = decodeURIComponent(one[1]);
     const existing = await store.get(slug);
-    if (!existing) return json(res, 404, { error: 'Page not found.' });
+    if (!canSee(existing)) return json(res, 404, { error: 'Page not found.' });
     // store.get() already brings older pages up to date (awards list, design defaults).
     if (m === 'GET') return json(res, 200, { page: existing });
     if (m === 'PUT') return json(res, 200, { page: await store.save(canAdvanced ? body : keepAdvancedSettings(body, existing), slug) });

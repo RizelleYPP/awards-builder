@@ -38,7 +38,9 @@ Admins add more people on the **Users** screen (sidebar):
 | Level | Can do |
 | --- | --- |
 | **Admin** | Everything, plus deleting vote pages and managing users |
-| **User** | Make and edit vote pages, badges and the awards history, and publish. Can't delete pages or open the Users screen |
+| **User** | Make and edit their own vote pages, badges and the awards history, and publish. Can't delete pages or open the Users screen |
+
+**Each User has their own vote pages.** A new User starts with none. Users see and edit only the pages they made (their dashboard, page list and Badges screen show just those). Admins see every page, with who made it on the dashboard. Pages made before page owners existed, and the example page, have no owner, so only admins see them. If an account is deleted, its pages stay and only admins see them. The awards history and the image library are still shared by everyone.
 
 - **Add an account**: username, optional name, password (**Generate** makes a strong one) and level. Afterwards a panel shows the login details once, with **Copy login details** (builder link, username and password, ready to paste into a private message). The same panel appears after **Reset password**.
 - Each account: change its level, **Reset password**, **Turn off** (logs them out and blocks logging in until turned back on) or **Delete**. Changes apply right away, even to someone already logged in.

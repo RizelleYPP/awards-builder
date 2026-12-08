@@ -1578,7 +1578,8 @@ function renderDashboard() {
   const rows = shown.map((p) => {
     const nd = nextDeadlineOf(p);
     return h('tr', { class: 'is-link', onclick: (e) => { if (!e.target.closest('button, a')) openPage(p.slug); } },
-      h('td', {}, h('button', { class: 'linkish', type: 'button', onclick: () => openPage(p.slug) }, p.name), h('div', { class: 'cell-sub' }, `/vote/${p.slug}`)),
+      h('td', {}, h('button', { class: 'linkish', type: 'button', onclick: () => openPage(p.slug) }, p.name), h('div', { class: 'cell-sub' }, `/vote/${p.slug}`),
+        isAdmin() ? h('div', { class: 'cell-sub' }, p.ownerName ? `by ${p.ownerName}` : 'Admins only') : null),
       h('td', {}, h('span', { class: 'pill' + (p.published ? ' live' : '') }, p.published ? 'Live' : 'Draft')),
       h('td', { class: 'num' }, String(p.awardCount),
         ((n) => h('div', { class: 'cell-sub' }, `${n} nomination${n === 1 ? '' : 's'}`))((p.awards || []).reduce((n, a) => n + (a.nominations || 0), 0))),
