@@ -17,7 +17,7 @@
   --overlay:rgb(15 15 20 / .45);
   /* soft colors for the dashboard icons */
   --t-orange:#c2410c; --t-orange-bg:#fff4ea; --t-purple:#7c3aed; --t-purple-bg:#f3edff;
-  --t-blue:#1d4ed8; --t-blue-bg:#ecf2ff; --t-green:#15803d; --t-green-bg:#eaf7ee;
+  --t-blue:#1d4ed8; --t-blue-bg:#ecf2ff; --t-green:#15803d; --t-green-bg:#eaf7ee; --t-teal:#0f766e; --t-teal-bg:#e6f6f4;
   --font-display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
@@ -29,7 +29,7 @@
   --checker-a:#25212a; --checker-b:#1c1920;
   --shadow:0 1px 2px rgb(0 0 0 / .3); --overlay:rgb(0 0 0 / .6);
   --t-orange:#fdba74; --t-orange-bg:rgb(251 146 60 / .14); --t-purple:#c4b5fd; --t-purple-bg:rgb(167 139 250 / .14);
-  --t-blue:#93c5fd; --t-blue-bg:rgb(96 165 250 / .14); --t-green:#86efac; --t-green-bg:rgb(74 222 128 / .14);
+  --t-blue:#93c5fd; --t-blue-bg:rgb(96 165 250 / .14); --t-green:#86efac; --t-green-bg:rgb(74 222 128 / .14); --t-teal:#5eead4; --t-teal-bg:rgb(45 212 191 / .14);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -606,6 +606,7 @@ h1,h2,h3{letter-spacing:-.01em}
 .tone-purple .tile-ico,.tone-purple .tile-value{color:var(--t-purple)} .tone-purple .tile-ico{background:var(--t-purple-bg);border-color:color-mix(in srgb,var(--t-purple) 35%,transparent)}
 .tone-blue .tile-ico,.tone-blue .tile-value{color:var(--t-blue)} .tone-blue .tile-ico{background:var(--t-blue-bg);border-color:color-mix(in srgb,var(--t-blue) 35%,transparent)}
 .tone-green .tile-ico,.tone-green .tile-value{color:var(--t-green)} .tone-green .tile-ico{background:var(--t-green-bg);border-color:color-mix(in srgb,var(--t-green) 35%,transparent)}
+.tone-teal .tile-ico,.tone-teal .tile-value{color:var(--t-teal)} .tone-teal .tile-ico{background:var(--t-teal-bg);border-color:color-mix(in srgb,var(--t-teal) 35%,transparent)}
 .tile.is-link:hover{background:var(--surface);border-color:var(--line-strong)}
 
 /* Editor */
@@ -778,7 +779,7 @@ body{background:var(--bg)}
 /* Stat tiles: a big condensed number, the icon in a rounded square, a color strip on top */
 .tile{border-radius:16px;padding:20px 22px 18px;overflow:hidden;transition:transform .15s,box-shadow .15s}
 .tile::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:currentColor;opacity:.9}
-.tone-orange{color:var(--t-orange)} .tone-purple{color:var(--t-purple)} .tone-blue{color:var(--t-blue)} .tone-green{color:var(--t-green)}
+.tone-orange{color:var(--t-orange)} .tone-purple{color:var(--t-purple)} .tone-blue{color:var(--t-blue)} .tone-green{color:var(--t-green)} .tone-teal{color:var(--t-teal)}
 .tile-label{color:var(--muted);font-size:13px}
 .tile-value{font-size:40px;line-height:1;margin-top:4px}
 .tile-sub{color:var(--muted)}
@@ -887,3 +888,8 @@ details.sec,.award-group{min-width:0}
 /* Admins: page owner picker on the dashboard */
 .owner-pick{display:flex;align-items:center;gap:6px;margin-top:4px}
 .owner-pick select{width:auto;max-width:180px;min-height:0;padding:2px 24px 2px 8px;font-size:12px;font-weight:600}
+
+/* Admins: sidebar page list grouped by owner */
+.page-list .pl-group{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 4px;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);overflow:hidden;white-space:nowrap}
+.page-list .pl-group:first-child{padding-top:4px}
+.page-list .pl-group-count{font-variant-numeric:tabular-nums;letter-spacing:0}

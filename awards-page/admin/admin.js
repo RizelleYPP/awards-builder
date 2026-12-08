@@ -1035,10 +1035,24 @@ function renderList() {
   const ul = $('#page-list');
   ul.replaceChildren();
   if (!state.pages.length) { ul.append(h('li', { class: 'none' }, 'No pages yet.')); return; }
+  const item = (p) => h('li', {}, h('button', { type: 'button', 'aria-current': p.slug === state.loadedSlug ? 'true' : 'false', onclick: () => openPage(p.slug) },
+    h('span', { class: 'pl-name' }, p.name),
+    h('span', { class: 'pl-meta' }, h('span', { class: 'pill' + (p.published ? ' live' : '') }, p.published ? 'Live' : 'Draft'), `/${p.slug}`, fmtDate(p.updatedAt) ? ` · ${fmtDate(p.updatedAt)}` : '')));
+  if (!isAdmin()) { state.pages.forEach((p) => ul.append(item(p))); return; }
+  // Admins see every page, grouped by owner: their own first, then each User's, then pages with no owner.
+  const me = state.me?.id;
+  const groups = new Map([[me, { name: 'Your pages', pages: [] }]]);
   for (const p of state.pages) {
-    ul.append(h('li', {}, h('button', { type: 'button', 'aria-current': p.slug === state.loadedSlug ? 'true' : 'false', onclick: () => openPage(p.slug) },
-      h('span', { class: 'pl-name' }, p.name),
-      h('span', { class: 'pl-meta' }, h('span', { class: 'pill' + (p.published ? ' live' : '') }, p.published ? 'Live' : 'Draft'), `/${p.slug}`, fmtDate(p.updatedAt) ? ` · ${fmtDate(p.updatedAt)}` : ''))));
+    const key = p.owner || '';
+    if (!groups.has(key)) groups.set(key, { name: key ? (p.ownerName ? `${p.ownerName}'s pages` : 'Deleted account') : 'Admins only', pages: [] });
+    groups.get(key).pages.push(p);
+  }
+  const order = [...groups.keys()].sort((a, b) => (a === me ? -1 : b === me ? 1 : !a ? 1 : !b ? -1 : groups.get(a).name.localeCompare(groups.get(b).name)));
+  for (const k of order) {
+    const g = groups.get(k);
+    if (!g.pages.length) continue;
+    ul.append(h('li', { class: 'pl-group' }, g.name, h('span', { class: 'pl-group-count' }, String(g.pages.length))));
+    g.pages.forEach((p) => ul.append(item(p)));
   }
 }
 
@@ -1105,6 +1119,7 @@ function setEditorHidden(hide) {
 
 // Round icons on the dashboard tiles.
 const TILE_ICONS = {
+  users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>',
   page: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
   vote: '<svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
@@ -1449,7 +1464,7 @@ async function showDashboard({ force = false } = {}) {
   state.dirty = false;
   try { history.replaceState(null, '', location.pathname); } catch {}
   setView('dashboard');
-  await loadList();
+  await Promise.all([loadList(), isAdmin() ? loadUsers().catch(() => {}) : null]); // admins: user counts for the Users tile
   renderDashboard();
 }
 
@@ -1566,7 +1581,9 @@ function renderDashboard() {
     tile('Awards open for voting', String(openLive.length), 'On live pages', 'tone-green', null, 'vote'),
     // (the next deadline is in the banner above, so this tile counts nominations instead)
     ((n) => tile('Nominations', String(n), `across ${allAwards.length} award${allAwards.length === 1 ? '' : 's'} on ${pages.length} page${pages.length === 1 ? '' : 's'}`, 'tone-orange', null, 'star'))(allAwards.reduce((t, a) => t + (a.nominations || 0), 0)),
-    tile('Awards history', String(state.hist.length), `${hWins} win${hWins === 1 ? '' : 's'} · ${state.hist.length - hWins} nomination${state.hist.length - hWins === 1 ? '' : 's'}`, 'tone-blue', () => showHistory(), 'trophy'));
+    tile('Awards history', String(state.hist.length), `${hWins} win${hWins === 1 ? '' : 's'} · ${state.hist.length - hWins} nomination${state.hist.length - hWins === 1 ? '' : 's'}`, 'tone-blue', () => showHistory(), 'trophy'),
+    // Admins: every builder account (as on the Users screen); "active" = not turned off.
+    isAdmin() && state.users ? ((us) => ((on) => tile('Users', String(us.length), `${on} active · ${us.length - on} turned off`, 'tone-teal', () => showUsers(), 'users'))(us.filter((u) => !u.disabled).length))(state.users) : null);
 
   // Voting closed in the last 30 days: the moment to add those nominations to the awards history.
   const inHistory = (a) => state.hist.some((e) => e.show === a.name);
