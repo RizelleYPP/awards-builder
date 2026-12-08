@@ -92,7 +92,7 @@ The settings are split into two tabs.
   - **Award details**: full and short name, year, official ballot link, voting deadline with time zone (countdown; buttons switch to "Voting closed" by themselves when it passes), award logo (or an automatic badge), and an optional small logo for its button
   - **Nominations**: any number, reorderable. Put the scene URL in **Note** and the nominee name becomes an underlined link to it (opens in a new tab; the address itself isn't shown); other notes show as plain text after the name
   - **How to vote**: optional "Step by step" section (switch it off to hide the steps); steps with optional screenshots; `**bold**` supported
-- **Share strip**: show/hide, X post text and the link to share
+- **Share strip**: show/hide, the link to share, the strip's heading and the line under it (empty = "Voted? Tell your followers" and the usual line), and the X post text. **Get text from link** reads the link's share title and description (its Open Graph tags, or its page title and description) and fills the heading, line and post text; check them, then Save. The builder's server reads the page for you, but only public `http`/`https` sites on the normal ports, within a few seconds, never local or private addresses.
 
 **Design tab**
 

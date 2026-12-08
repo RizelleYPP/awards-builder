@@ -237,7 +237,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i > 0, labelledByTab: tabs, badges: badgesFor(a, i) })).join('\n');
 
   const shareStrip = !s.show ? '' : `<section class="share" aria-labelledby="share-h"><div class="wrap">
-      <div><h2 id="share-h">Voted? Tell your followers</h2><p>Every share sends more fans to ${many ? 'the ballots' : 'the ballot'}.</p></div>
+      <div><h2 id="share-h">${esc(s.title || 'Voted? Tell your followers')}</h2><p>${esc(s.blurb || `Every share sends more fans to ${many ? 'the ballots' : 'the ballot'}.`)}</p></div>
       <div class="share-actions">
         <a class="btn btn-solid" href="${esc(xHref)}" target="_blank" rel="noopener">Share on X</a>
         ${shareUrl ? `<button class="btn btn-ghost" type="button" id="copy-link" data-url="${esc(shareUrl)}">Copy page link</button>` : ''}

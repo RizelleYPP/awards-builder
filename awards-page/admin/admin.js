@@ -221,9 +221,12 @@ const SECTIONS = [
     status: (p) => { const hd = p.historyDisplay || {}; return hd.show || hd.showWinners ? 'On' : ['Off', 'off']; },
     help: 'Show past and recent results from the shared Awards history. They stay on the page after voting closes.' },
   { tab: 'content', title: 'Share strip', status: (p) => p.share?.show ? 'On' : ['Off', 'off'], fields: [
-    ['share.show', 'Show "Voted? Tell your followers"', 'toggle'],
-    ['share.text', 'Post text for X', 'textarea'],
-    ['share.url', 'Link to share (optional)', 'url', { help: 'Leave empty to share this vote page.' }],
+    ['share.show', 'Show the share strip', 'toggle'],
+    ['share.url', 'Link to share (optional)', 'url', { help: 'Leave empty to share this vote page. "Get text from link" fills the fields below from that site\'s share title and description.',
+      action: { label: 'Get text from link', run: getShareText } }],
+    ['share.title', 'Heading', 'text', { placeholder: 'Voted? Tell your followers', help: 'Leave empty for "Voted? Tell your followers".' }],
+    ['share.blurb', 'Line under the heading', 'textarea', { placeholder: 'Every share sends more fans to the ballot.' }],
+    ['share.text', 'Post text for X', 'textarea', { help: 'X adds the link\'s own preview card (picture, title, description) under the post.' }],
   ] },
 
   { tab: 'design', title: 'Layout & alignment', open: true, fields: [
@@ -273,6 +276,24 @@ function ensureFont(name) {
 }
 const fontCss = (name) => `"${name}", ${state.fonts?.info?.[name]?.fallback || 'sans-serif'}`;
 
+// Share strip: fill the heading, line and post text from the shared link's share title and description.
+async function getShareText(btn, url) {
+  url = String(url || '').trim();
+  if (!url) { toast('Add the link to share first.', true); return; }
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Reading…';
+  try {
+    const { preview: pv } = await api('POST', '/link-preview', { url });
+    const s = state.page.share;
+    const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+    if (pv.title) { s.title = cut(pv.title, 120); s.text = cut(pv.title, 260); }
+    if (pv.description) s.blurb = cut(pv.description, 300);
+    onChange('share.title', s.title, { rerender: true });
+    toast(`Filled from ${pv.siteName || new URL(pv.url).hostname}. Check the text, then Save.`);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = label; }
+}
+
 // ---------- field builders ----------
 function onChange(path, value, { rerender = false } = {}) {
   setPath(state.page, path, value);
@@ -295,8 +316,12 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
 
   switch (type) {
     case 'text':
-    case 'url':
-      return fieldWrap(label, h('input', { id, type: type === 'url' ? 'url' : 'text', value: val || '', placeholder: extra.placeholder || (type === 'url' ? 'https://' : ''), oninput: (e) => set(e.target.value) }), extra.help);
+    case 'url': {
+      const input = h('input', { id, type: type === 'url' ? 'url' : 'text', value: val || '', placeholder: extra.placeholder || (type === 'url' ? 'https://' : ''), oninput: (e) => set(e.target.value) });
+      if (!extra.action) return fieldWrap(label, input, extra.help);
+      const btn = h('button', { class: 'btn btn-sm', type: 'button', onclick: (e) => { e.preventDefault(); extra.action.run(btn, input.value); } }, extra.action.label);
+      return fieldWrap(label, h('div', { class: 'input-action' }, input, btn), extra.help);
+    }
     case 'slug':
       return fieldWrap(label, h('input', { id, type: 'text', value: val || '', spellcheck: false, autocomplete: 'off',
         oninput: (e) => {
@@ -305,7 +330,7 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
           set(clean);
         } }), extra.help);
     case 'textarea':
-      return fieldWrap(label, h('textarea', { id, rows: 3, oninput: (e) => set(e.target.value) }, val || ''), extra.help);
+      return fieldWrap(label, h('textarea', { id, rows: 3, placeholder: extra.placeholder || null, oninput: (e) => set(e.target.value) }, val || ''), extra.help);
     case 'datetime':
       return fieldWrap(label, h('input', { id, type: 'datetime-local', value: val || '', oninput: (e) => set(e.target.value) }), extra.help);
     case 'select': {

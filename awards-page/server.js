@@ -22,6 +22,7 @@ const history = require('./lib/history');
 const templates = require('./lib/templates');
 const assets = require('./lib/assets');
 const users = require('./lib/users');
+const linkPreview = require('./lib/linkPreview');
 const { defaults, defaultAward, defaultBadge, validate, pageName, FONTS, HEADING_FONTS, BODY_FONTS, MAX_AWARDS, MAX_BADGES, SLUG_RE } = require('./lib/page');
 const { renderPage, notFoundPage } = require('./lib/render');
 
@@ -401,6 +402,9 @@ async function apiRoute(req, res, p, m, me, body) {
     }
     return json(res, 201, { page: await store.save(page, null, owner) });
   }
+
+  // Share strip: read a link's share title and description (Open Graph tags) so the editor can use them.
+  if (p === '/link-preview' && m === 'POST') return json(res, 200, { preview: await linkPreview.fetchPreview(body.url) });
 
   if (p === '/preview' && m === 'POST') {
     let page;

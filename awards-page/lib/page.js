@@ -420,6 +420,8 @@ function validate(input) {
     historyDisplay: validateHistoryDisplay(p.historyDisplay),
     share: {
       show: !!s.show,
+      title: str(s.title, 120, 'Share strip heading'),
+      blurb: str(s.blurb, 300, 'Share strip line'),
       text: str(s.text, 260, 'Share text'),
       url: url(s.url, 'Shared link', { optional: true }),
     },
