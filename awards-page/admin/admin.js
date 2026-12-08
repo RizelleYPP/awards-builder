@@ -297,7 +297,7 @@ async function getShareText(btn, url) {
 }
 
 // Design tab: "Match a site's look". The server reads the site; this fills the Design settings to check before saving.
-const siteMatch = { url: '', colors: true, fonts: true, logo: true, awards: false, note: null };
+const siteMatch = { url: '', colors: true, fonts: true, logo: true, note: null };
 function siteStyleControls() {
   const input = h('input', { id: 'site-style-url', type: 'url', placeholder: 'https://', value: siteMatch.url, oninput: (e) => { siteMatch.url = e.target.value; } });
   const btn = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => matchSiteLook(btn) }, 'Match look');
@@ -307,7 +307,7 @@ function siteStyleControls() {
   const n = siteMatch.note;
   return [
     h('label', { class: 'field', for: 'site-style-url' }, h('span', {}, 'Site address'), h('div', { class: 'input-action' }, input, btn)),
-    h('div', { class: 'site-style-opts' }, opt('colors', 'Page colors'), opt('fonts', 'Fonts'), opt('logo', 'Logo in the header'), opt('awards', 'Award colors too')),
+    h('div', { class: 'site-style-opts' }, opt('colors', 'Colors (page and awards)'), opt('fonts', 'Fonts'), opt('logo', 'Logo in the header')),
     n ? h('div', { class: 'site-style-note', role: 'status' },
       h('strong', {}, `Matched ${n.site}`),
       n.swatches.length ? h('div', { class: 'site-style-swatches' }, n.swatches.map(([c, t]) => h('span', { title: `${t} ${c}` }, h('i', { style: `background:${c}` }), t))) : null,
@@ -317,7 +317,7 @@ function siteStyleControls() {
 async function matchSiteLook(btn) {
   const url = siteMatch.url.trim();
   if (!url) { toast('Paste the site\'s address first.', true); return; }
-  if (!siteMatch.colors && !siteMatch.fonts && !siteMatch.logo && !siteMatch.awards) { toast('Tick at least one thing to match.', true); return; }
+  if (!siteMatch.colors && !siteMatch.fonts && !siteMatch.logo) { toast('Tick at least one thing to match.', true); return; }
   btn.disabled = true; btn.textContent = 'Reading the site…';
   try {
     const { style: st } = await api('POST', '/site-style', { url });
@@ -328,11 +328,11 @@ async function matchSiteLook(btn) {
       if (t.accent) { p.theme.accent = t.accent; p.theme.accentInk = t.accentInk; }
       swatches.push([t.background, 'Background'], [t.surface, 'Cards'], [t.text, 'Text']);
       if (t.accent) swatches.push([t.accent, 'Accent']);
-      lines.push(t.accent ? 'Page colors updated.' : 'Page colors updated. No clear accent color was found, so the accent stayed as it was.');
-    }
-    if (siteMatch.awards) {
-      if (t.accent) { p.awards.forEach((a) => { a.color = t.accent; a.ink = t.accentInk; }); lines.push(`Award colors set to the site's accent.`); }
-      else lines.push('No clear accent color was found, so award colors stayed as they were.');
+      // The accent replaces the template's colors everywhere: the page accent and every award's color.
+      if (t.accent) {
+        p.awards.forEach((a) => { a.color = t.accent; a.ink = t.accentInk; });
+        lines.push(`Page and award colors updated; every award now uses the site's accent.`);
+      } else lines.push('Page colors updated. No clear accent color was found, so the accent and award colors stayed as they were.');
     }
     if (siteMatch.fonts) {
       const f = st.fonts, say = (role, m) => {
