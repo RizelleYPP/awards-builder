@@ -225,9 +225,10 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const title = page.meta.pageTitle || pageName(page);
   // X keeps the first card it reads for a link for days. When the vote page itself is shared, the
   // link carries a short code of the card (title, text, picture), so a changed card is a new link
-  // that X reads afresh. The code changes nothing on the page.
+  // that X reads afresh. The code changes nothing on the page. The builder preview gets the same
+  // code, so sharing from the preview works too.
   const cardCode = crypto.createHash('sha1').update(JSON.stringify([s.cardTitle, s.cardText, s.title, s.blurb, cardImage])).digest('hex').slice(0, 6);
-  const shareUrl = s.url || (publicUrl && !preview ? `${publicUrl}?c=${cardCode}` : publicUrl);
+  const shareUrl = s.url || (publicUrl ? `${publicUrl}?c=${cardCode}` : publicUrl);
   // X post: the post text, then "View our nominations here" (editable), then the link (X adds it last).
   const postText = [s.text, s.linkText || 'View our nominations here'].filter(Boolean).join('\n\n');
   const xHref = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText) + (shareUrl ? '&url=' + encodeURIComponent(shareUrl) : '');

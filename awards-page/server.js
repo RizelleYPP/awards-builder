@@ -446,7 +446,7 @@ async function apiRoute(req, res, p, m, me, body) {
     catch (e) { return json(res, 200, { error: e.message }); }
     // Served from its own short-lived URL so it runs under the public page's rules, not the admin's.
     const id = crypto.randomBytes(18).toString('hex');
-    previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed }), exp: Date.now() + 10 * 60 * 1000 });
+    previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed, cardImage: await cardImageOf(page, baseUrl(req)) }), exp: Date.now() + 10 * 60 * 1000 });
     if (previews.size > 200) previews.delete(previews.keys().next().value);
     return json(res, 200, { url: `/admin/preview/${id}` });
   }

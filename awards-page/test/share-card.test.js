@@ -42,3 +42,10 @@ test('a changed card gives the shared vote link a new code, so X reads it again'
   page.share.url = 'https://other.example.com/';
   assert.equal(link(renderPage(page, { publicUrl: base })), 'https://other.example.com/'); // a chosen link is left alone
 });
+
+test('the builder preview shares the same coded link as the live page', () => {
+  const page = validate({ ...defaults('my-page'), published: true });
+  const opts = { publicUrl: 'https://awards.example.com/vote/my-page', cardImage: 'https://cdn.example.com/a.jpg' };
+  const link = (html) => /&amp;url=([^"&]*)/.exec(html)[1];
+  assert.equal(link(renderPage(page, { ...opts, preview: true })), link(renderPage(page, opts)));
+});
