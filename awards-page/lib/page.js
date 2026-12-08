@@ -300,6 +300,7 @@ function validateAward(a, i, many) {
       id: n.id, // set and de-duplicated by migrate()
       category: str(n?.category, 120, L(`Nomination ${j + 1} category`)),
       nominee: str(n?.nominee, 160, L(`Nomination ${j + 1} nominee`)),
+      models: str(n?.models, 200, L(`Nomination ${j + 1} model names`)), // optional, for scene nominations
       note: str(n?.note, 500, L(`Nomination ${j + 1} note`)),
       won: !!n?.won, // shows a "Winner" tag on this nomination
     })),

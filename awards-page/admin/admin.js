@@ -208,8 +208,8 @@ const SECTIONS = [
   { tab: 'content', award: true, title: 'Nominations', list: 'nominations', itemLabel: 'Nomination', addLabel: '+ Add nomination', max: 30,
     status: (a) => String((a.nominations || []).length), itemTitle: (n) => n.nominee || n.category,
     help: 'Put the scene URL in Note and the nominee name links to it. "Won" adds a Winner tag.',
-    blank: () => ({ id: Math.random().toString(36).slice(2, 10), category: '', nominee: '', note: '' }), // id: badges can point to it
-    itemFields: [['row2', [['category', 'Category', 'text'], ['nominee', 'Nominee', 'text']]], ['note', 'Note (optional)', 'text', { placeholder: 'e.g. scene URL' }], ['won', 'Won this award', 'toggle']] },
+    blank: () => ({ id: Math.random().toString(36).slice(2, 10), category: '', nominee: '', models: '', note: '' }), // id: badges can point to it
+    itemFields: [['row2', [['category', 'Category', 'text'], ['nominee', 'Nominee', 'text']]], ['models', 'Model name(s) (optional)', 'text', { placeholder: 'For scene nominations, e.g. Model A & Model B' }], ['note', 'Note (optional)', 'text', { placeholder: 'e.g. scene URL' }], ['won', 'Won this award', 'toggle']] },
   { tab: 'content', award: true, title: 'How to vote', list: 'steps', itemLabel: 'Step', addLabel: '+ Add step', max: 10,
     status: (a) => a.showSteps === false ? ['Off', 'off'] : `${(a.steps || []).length} step${(a.steps || []).length === 1 ? '' : 's'}`,
     help: 'Wrap words in **double stars** to make them bold.',

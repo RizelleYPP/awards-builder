@@ -93,7 +93,7 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [] }) {
           <div class="eyebrow">${a.nominations.length > 1 ? 'Our nominations' : 'Our nomination'}</div>
           <ul class="noms">${a.nominations.map((n, j) => {
             const mine = badgesForNom(n);
-            return `<li class="nom${mine.length ? ' has-badges' : ''}"><div class="nom-text">${n.category || n.won ? `<span class="cat">${esc(n.category)}${n.won ? ' <span class="won-tag">Winner</span>' : ''}</span>` : ''}<span class="who">${nomineeHtml(n)}</span></div>${
+            return `<li class="nom${mine.length ? ' has-badges' : ''}"><div class="nom-text">${n.category || n.won ? `<span class="cat">${esc(n.category)}${n.won ? ' <span class="won-tag">Winner</span>' : ''}</span>` : ''}<span class="who">${nomineeHtml(n)}</span>${n.models ? `<span class="models">${esc(n.models)}</span>` : ''}</div>${
               mine.length ? `<div class="nom-badges">${mine.map(badgeImgCompact).join('')}</div>` : ''}</li>`;
           }).join('')}</ul>
         </div>` : '';
@@ -334,6 +334,7 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .nom .cat{font-size:12px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .nom .who{font-weight:800;font-size:17px}
 .nom .who span{font-weight:600;color:var(--muted)}
+.nom .models{font-size:14px;font-weight:600;color:var(--muted)}
 .nom-link{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere}
 .nom-link:hover{color:var(--c)}
 .clock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-variant-numeric:tabular-nums}
