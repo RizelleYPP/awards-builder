@@ -93,6 +93,17 @@ function clientIp(req) {
   return (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
 }
 
+// The picture for a vote page's link preview (X, apps): its share card picture, else the header logo, else the
+// first award's logo. Must be a full public address; library images use their CDN copy (PNG, even for SVG).
+async function cardImageOf(page, base) {
+  const pick = [page.share?.image, page.header?.logo, ...page.awards.map((a) => a.emblem)].find((u) => typeof u === 'string' && u.startsWith('/media/'));
+  if (!pick) return null;
+  const m = assets.MEDIA_RE.exec(pick);
+  const a = m && await assets.get(m[1]).catch(() => null);
+  const u = a?.shareUrl || pick;
+  return /^https?:\/\//.test(u) ? u : base + u;
+}
+
 function baseUrl(req) {
   if (env.baseUrl) return env.baseUrl;
   const proto = req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http');
@@ -177,7 +188,7 @@ async function handle(req, res) {
   if (vote && (m === 'GET' || m === 'HEAD')) {
     const page = await store.get(decodeURIComponent(vote[1]).toLowerCase());
     if (!page || !page.published) return send(res, 404, notFoundPage(), PUBLIC_HEADERS);
-    return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list() }), PUBLIC_HEADERS);
+    return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list(), cardImage: await cardImageOf(page, baseUrl(req)) }), PUBLIC_HEADERS);
   }
 
   if (p === '/' && m === 'GET') return redirect(res, '/admin');
@@ -405,7 +416,18 @@ async function apiRoute(req, res, p, m, me, body) {
   }
 
   // Share strip: read a link's share title and description (Open Graph tags) so the editor can use them.
-  if (p === '/link-preview' && m === 'POST') return json(res, 200, { preview: await linkPreview.fetchPreview(body.url) });
+  // Also saves the site's share picture (og:image) to the library, for the vote page's own share card.
+  if (p === '/link-preview' && m === 'POST') {
+    const preview = await linkPreview.fetchPreview(body.url);
+    let imageUrl = null;
+    if (preview.image) {
+      try {
+        const r = await linkPreview.fetchSafe(preview.image, { kind: 'image', maxBytes: assets.MAX_BYTES });
+        imageUrl = (await assets.add({ data: `data:${r.type};base64,${r.body.toString('base64')}`, name: `${preview.siteName || new URL(preview.url).hostname} share picture`, folder: 'thumbnails' }, me.username)).asset.url;
+      } catch { imageUrl = null; } // no picture is fine; the text still fills in
+    }
+    return json(res, 200, { preview: { ...preview, imageUrl } });
+  }
 
   // Design tab, "Match a site's look": colors, fonts and a logo read from another site (Advanced mode only).
   if (p === '/site-style' && m === 'POST') {

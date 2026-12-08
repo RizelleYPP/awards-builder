@@ -8,10 +8,10 @@ test('reads Open Graph title, description and site name, with fallbacks', () => 
   const og = parse(`<head><title>Plain</title>
     <meta property="og:title" content="Vote &amp; win &#8211; 2027">
     <meta content='Fans pick the &quot;best&quot; scene' property='og:description'>
-    <meta property="og:site_name" content="Studio"></head>`);
-  assert.deepEqual(og, { title: 'Vote & win – 2027', description: 'Fans pick the "best" scene', siteName: 'Studio' });
+    <meta property="og:site_name" content="Studio"><meta property="og:image" content="/img/card.jpg"></head>`);
+  assert.deepEqual(og, { title: 'Vote & win – 2027', description: 'Fans pick the "best" scene', siteName: 'Studio', image: '/img/card.jpg', cardTitle: 'Vote & win – 2027', cardText: 'Fans pick the "best" scene' });
   const plain = parse('<title> Just a   title </title><meta name="description" content="Short text">');
-  assert.deepEqual(plain, { title: 'Just a title', description: 'Short text', siteName: '' });
+  assert.deepEqual(plain, { title: 'Just a title', description: 'Short text', siteName: '', image: '', cardTitle: 'Just a title', cardText: 'Short text' });
 });
 
 test('refuses links that are not public websites', () => {

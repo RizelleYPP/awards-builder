@@ -94,7 +94,7 @@ function defaults(slug = 'new-award') {
     awards: [defaultAward()],
     badges: [],
     historyDisplay: defaultHistoryDisplay(),
-    share: { show: true, text: 'I voted! 🗳️', url: '' },
+    share: { show: true, text: '', url: '' }, // empty text = "View our nominations here"; empty url = this vote page
   };
 }
 
@@ -423,7 +423,12 @@ function validate(input) {
       title: str(s.title, 120, 'Share strip heading'),
       blurb: str(s.blurb, 300, 'Share strip line'),
       text: str(s.text, 260, 'Share text'),
+      linkText: str(s.linkText, 100, 'Text before the link'), // empty = "View our nominations here"
       url: url(s.url, 'Shared link', { optional: true }),
+      source: url(s.source, 'Site to get text from', { optional: true }), // only read for text; never shared
+      image: image(s.image, 'Share card picture'), // the picture in link previews (X, apps)
+      cardTitle: str(s.cardTitle, 200, 'Share card title'),
+      cardText: str(s.cardText, 500, 'Share card text'),
     },
   };
 }

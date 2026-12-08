@@ -128,6 +128,10 @@ function parse(html) {
     title: meta['og:title'] || meta['twitter:title'] || clean(titleTag?.[1]),
     description: meta['og:description'] || meta['twitter:description'] || meta.description || '',
     siteName: meta['og:site_name'] || '',
+    image: meta['og:image:secure_url'] || meta['og:image'] || meta['og:image:url'] || meta['twitter:image'] || meta['twitter:image:src'] || '',
+    // The site's own card, as X shows it (twitter:* first, then Open Graph).
+    cardTitle: meta['twitter:title'] || meta['og:title'] || clean(titleTag?.[1]),
+    cardText: meta['twitter:description'] || meta['og:description'] || meta.description || '',
   };
 }
 
@@ -136,6 +140,7 @@ async function fetchPreview(raw) {
   try { r = await fetchSafe(raw); } catch (e) { throw /reach/.test(e.message) ? fail('Couldn’t reach that page. Check the link, or fill the text in by hand.') : e; }
   const out = parse(r.body.toString('utf8'));
   if (!out.title && !out.description) throw fail('That page has no title or description to use.');
+  if (out.image) { try { out.image = new URL(out.image, r.url).toString(); } catch { out.image = ''; } }
   return { ...out, url: r.url };
 }
 

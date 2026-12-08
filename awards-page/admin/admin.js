@@ -184,6 +184,10 @@ const BADGE_SECTIONS = [
     ['font', 'Font for year and nomination', 'font', { role: 'heading', sample: (b) => String(b.text || '').split('\n').find((l) => l.trim()) || b.year || '2027' }],
   ] },
 ];
+// The vote page's own link (as it will be after saving), used as the Share strip's default link.
+const thisVoteLink = () => (state.page ? state.voteBase + state.page.slug : '');
+const SHARE_TEXT_DEFAULT = 'View our nominations here';
+
 const SECTIONS = [
   { tab: 'content', title: 'Link & status', open: true, status: (p) => p.published ? 'Live' : ['Draft', 'off'], fields: [
     ['slug', 'Link name', 'slug', { help: 'Lowercase letters, numbers and dashes. Changing it changes the public link.' }],
@@ -222,11 +226,17 @@ const SECTIONS = [
     help: 'Show past and recent results from the shared Awards history. They stay on the page after voting closes.' },
   { tab: 'content', title: 'Share strip', status: (p) => p.share?.show ? 'On' : ['Off', 'off'], fields: [
     ['share.show', 'Show the share strip', 'toggle'],
-    ['share.url', 'Link to share (optional)', 'url', { help: 'Leave empty to share this vote page. "Get text from link" fills the fields below from that site\'s share title and description.',
-      action: { label: 'Get text from link', run: getShareText } }],
+    ['share.source', 'Get text from a site (optional)', 'url', { help: 'Fills the heading, line and post text below from that site\'s share title and description. The strip still shares this vote page.',
+      action: { label: 'Get text', run: getShareText } }],
     ['share.title', 'Heading', 'text', { placeholder: 'Voted? Tell your followers', help: 'Leave empty for "Voted? Tell your followers".' }],
     ['share.blurb', 'Line under the heading', 'textarea', { placeholder: 'Every share sends more fans to the ballot.' }],
-    ['share.text', 'Post text for X', 'textarea', { help: 'X adds the link\'s own preview card (picture, title, description) under the post.' }],
+    ['share.text', 'Post text for X', 'textarea', { help: 'The start of the post. X adds the link\'s preview card under the post.' }],
+    ['share.linkText', 'Text before the link', 'text', { defaultValue: () => SHARE_TEXT_DEFAULT,
+      help: `Goes right before the vote page link, after the post text. Clear it to go back to "${SHARE_TEXT_DEFAULT}".` }],
+    ['share.url', 'Link to share', 'url', { defaultValue: thisVoteLink, help: 'This vote page\'s link, unless you change it to share a different page.' }],
+    ['share.cardTitle', 'Share card title', 'text', { help: 'The link preview when this page is shared on X or in apps. "Get text" copies the site\'s own card here. Empty: the heading above, or the page title.' }],
+    ['share.cardText', 'Share card text', 'textarea', { help: 'Empty: the line above, or the page intro.' }],
+    ['share.image', 'Share card picture', 'image', { help: '"Get text" copies the site\'s card picture. Without one, the header logo or award logo is used.' }],
   ] },
 
   { tab: 'design', title: 'Match a site\'s look', open: true, kind: 'site-style',
@@ -281,7 +291,7 @@ const fontCss = (name) => `"${name}", ${state.fonts?.info?.[name]?.fallback || '
 // Share strip: fill the heading, line and post text from the shared link's share title and description.
 async function getShareText(btn, url) {
   url = String(url || '').trim();
-  if (!url) { toast('Add the link to share first.', true); return; }
+  if (!url) { toast('Paste the site\'s address first.', true); return; }
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Reading…';
   try {
@@ -290,6 +300,10 @@ async function getShareText(btn, url) {
     const cut = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
     if (pv.title) { s.title = cut(pv.title, 120); s.text = cut(pv.title, 260); }
     if (pv.description) s.blurb = cut(pv.description, 300);
+    // The vote page's share card copies the site's own card: title, text and picture.
+    s.cardTitle = cut(pv.cardTitle || pv.title || '', 200);
+    s.cardText = cut(pv.cardText || pv.description || '', 500);
+    if (pv.imageUrl) s.image = pv.imageUrl;
     onChange('share.title', s.title, { rerender: true });
     toast(`Filled from ${pv.siteName || new URL(pv.url).hostname}. Check the text, then Save.`);
   } catch (e) { toast(e.message, true); }
@@ -385,7 +399,11 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
   switch (type) {
     case 'text':
     case 'url': {
-      const input = h('input', { id, type: type === 'url' ? 'url' : 'text', value: val || '', placeholder: extra.placeholder || (type === 'url' ? 'https://' : ''), oninput: (e) => set(e.target.value) });
+      // extra.defaultValue: shown when empty; typing it back (or clearing the box) saves "empty" again.
+      const dflt = extra.defaultValue ? extra.defaultValue() : '';
+      const input = h('input', { id, type: type === 'url' ? 'url' : 'text', value: val || dflt, placeholder: extra.placeholder || (type === 'url' ? 'https://' : ''),
+        oninput: (e) => { const v = e.target.value.trim(); set(dflt && (v === '' || v === (extra.defaultValue ? extra.defaultValue() : '')) ? '' : e.target.value); },
+        onblur: dflt ? (e) => { if (!e.target.value.trim()) e.target.value = extra.defaultValue(); } : null });
       if (!extra.action) return fieldWrap(label, input, extra.help);
       const btn = h('button', { class: 'btn btn-sm', type: 'button', onclick: (e) => { e.preventDefault(); extra.action.run(btn, input.value); } }, extra.action.label);
       return fieldWrap(label, h('div', { class: 'input-action' }, input, btn), extra.help);
@@ -1018,6 +1036,8 @@ function setTab(key) {
 
 function updateLinkBox() {
   if (!state.page) return;
+  const shareBox = $('#f-share-url');
+  if (shareBox && !state.page.share?.url && document.activeElement !== shareBox) shareBox.value = thisVoteLink(); // follows link-name edits
   const saved = state.loadedSlug;
   const link = state.voteBase + (saved || state.page.slug);
   const savedPage = state.pages.find((x) => x.slug === saved);

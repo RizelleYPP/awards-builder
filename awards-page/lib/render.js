@@ -180,7 +180,26 @@ function historySection(page, entries, { force = false } = {}) {
   </div></section>`;
 }
 
-function renderPage(page, { publicUrl = '', preview = false, history = [], forceClosed = false } = {}) {
+// Link preview tags (X card, Open Graph). The card copies the source site's card (Get text) when there is one,
+// else the share strip's heading/line, else the page title and intro.
+function shareTags(page, { title, publicUrl, cardImage }) {
+  const s = page.share || {};
+  const cardTitle = s.cardTitle || s.title || title, cardText = s.cardText || s.blurb || page.hero.subtitle || '';
+  return [
+    `<meta name="description" content="${esc(cardText)}">`,
+    '<meta property="og:type" content="website">',
+    publicUrl ? `<meta property="og:url" content="${esc(publicUrl)}">` : '',
+    `<meta property="og:title" content="${esc(cardTitle)}">`,
+    `<meta property="og:description" content="${esc(cardText)}">`,
+    cardImage ? `<meta property="og:image" content="${esc(cardImage)}">` : '',
+    `<meta name="twitter:card" content="${cardImage ? 'summary_large_image' : 'summary'}">`,
+    `<meta name="twitter:title" content="${esc(cardTitle)}">`,
+    `<meta name="twitter:description" content="${esc(cardText)}">`,
+    cardImage ? `<meta name="twitter:image" content="${esc(cardImage)}">` : '',
+  ].filter(Boolean).join('\n');
+}
+
+function renderPage(page, { publicUrl = '', preview = false, history = [], forceClosed = false, cardImage = null } = {}) {
   const { theme: t, header: h, hero, share: s } = page;
   // After an award's deadline passes, everything about voting for it is removed (unless the page is set to keep it).
   // When every award has closed, the page shows only the awards history. forceClosed: builder's "preview after voting closes".
@@ -204,7 +223,9 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`];
   const title = page.meta.pageTitle || pageName(page);
   const shareUrl = s.url || publicUrl;
-  const xHref = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(s.text) + (shareUrl ? '&url=' + encodeURIComponent(shareUrl) : '');
+  // X post: the post text, then "View our nominations here" (editable), then the link (X adds it last).
+  const postText = [s.text, s.linkText || 'View our nominations here'].filter(Boolean).join('\n\n');
+  const xHref = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText) + (shareUrl ? '&url=' + encodeURIComponent(shareUrl) : '');
 
   const header = !h.show ? '' : `<header><div class="wrap">${
     h.logo
@@ -249,8 +270,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-${preview ? '' : `<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(hero.subtitle)}">`}
+${preview ? '' : shareTags(page, { title, publicUrl, cardImage })}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="${esc(fontsUrl(d))}" rel="stylesheet">
