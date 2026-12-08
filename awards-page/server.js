@@ -294,10 +294,11 @@ async function apiRoute(req, res, p, m, me, body) {
   }
   if (p === '/pages' && m === 'GET') {
     let pages = (await store.list()).filter(canSee);
-    if (isAdmin) { // show admins who made each page
-      const names = new Map((await users.list()).map((u) => [u.id, u.name || u.username]));
-      names.set('owner', env.username);
+    if (isAdmin) { // show admins who owns each page, and who a page can be given to
+      const owners = [{ id: 'owner', name: env.username }, ...(await users.list()).map((u) => ({ id: u.id, name: u.name || u.username }))];
+      const names = new Map(owners.map((o) => [o.id, o.name]));
       pages = pages.map((pg) => ({ ...pg, ownerName: names.get(pg.owner) || '' }));
+      return json(res, 200, { pages, owners });
     }
     return json(res, 200, { pages });
   }
@@ -403,6 +404,19 @@ async function apiRoute(req, res, p, m, me, body) {
     previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed }), exp: Date.now() + 10 * 60 * 1000 });
     if (previews.size > 200) previews.delete(previews.keys().next().value);
     return json(res, 200, { url: `/admin/preview/${id}` });
+  }
+
+  // Admins give a page to an account ('' = admins only). Only the owner changes; the page itself is untouched.
+  const own = /^\/pages\/([^/]+)\/owner$/.exec(p);
+  if (own && m === 'PUT') {
+    if (!isAdmin) return adminOnly();
+    const slug = decodeURIComponent(own[1]);
+    const existing = await store.get(slug);
+    if (!existing) return json(res, 404, { error: 'Page not found.' });
+    const to = String(body?.owner || '');
+    if (to && to !== 'owner' && !(await users.list()).some((u) => u.id === to)) return json(res, 400, { error: 'That account no longer exists.' });
+    await store.setOwner(slug, to);
+    return json(res, 200, { ok: true, owner: to });
   }
 
   const one = /^\/pages\/([^/]+)$/.exec(p);

@@ -1050,7 +1050,9 @@ function leaveOk() {
 }
 
 async function loadList() {
-  state.pages = (await api('GET', '/pages')).pages;
+  const r = await api('GET', '/pages');
+  state.pages = r.pages;
+  state.owners = r.owners || []; // admins only: accounts a page can be given to
   renderList();
 }
 
@@ -1462,6 +1464,26 @@ function relTime(iso) {
 }
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+// Admins only: who a page belongs to. Users see only their own pages; "Admins only" hides it from every User.
+function ownerPicker(p) {
+  const owners = state.owners || [];
+  const known = !p.owner || owners.some((o) => o.id === p.owner);
+  return h('label', { class: 'cell-sub owner-pick' }, 'Owner ',
+    h('select', { 'aria-label': `Owner of ${p.name}`, onchange: async (e) => {
+      const sel = e.target, to = sel.value;
+      sel.disabled = true;
+      try {
+        await api('PUT', '/pages/' + encodeURIComponent(p.slug) + '/owner', { owner: to });
+        p.owner = to; p.ownerName = (owners.find((o) => o.id === to) || {}).name || '';
+        toast(to ? `${p.name} now belongs to ${p.ownerName}` : `${p.name} is now admins only`);
+      } catch (err) { sel.value = p.owner || ''; toast(err.message, true); }
+      sel.disabled = false;
+    } },
+      h('option', { value: '', selected: !p.owner }, 'Admins only'),
+      owners.map((o) => h('option', { value: o.id, selected: p.owner === o.id }, o.name)),
+      known ? null : h('option', { value: p.owner, selected: true }, 'Deleted account')));
+}
+
 function renderDashboard() {
   const el = $('#dashboard');
   const pages = state.pages;
@@ -1577,9 +1599,9 @@ function renderDashboard() {
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))); // last saved first
   const rows = shown.map((p) => {
     const nd = nextDeadlineOf(p);
-    return h('tr', { class: 'is-link', onclick: (e) => { if (!e.target.closest('button, a')) openPage(p.slug); } },
+    return h('tr', { class: 'is-link', onclick: (e) => { if (!e.target.closest('button, a, select, label')) openPage(p.slug); } },
       h('td', {}, h('button', { class: 'linkish', type: 'button', onclick: () => openPage(p.slug) }, p.name), h('div', { class: 'cell-sub' }, `/vote/${p.slug}`),
-        isAdmin() ? h('div', { class: 'cell-sub' }, p.ownerName ? `by ${p.ownerName}` : 'Admins only') : null),
+        isAdmin() ? ownerPicker(p) : null),
       h('td', {}, h('span', { class: 'pill' + (p.published ? ' live' : '') }, p.published ? 'Live' : 'Draft')),
       h('td', { class: 'num' }, String(p.awardCount),
         ((n) => h('div', { class: 'cell-sub' }, `${n} nomination${n === 1 ? '' : 's'}`))((p.awards || []).reduce((n, a) => n + (a.nominations || 0), 0))),
