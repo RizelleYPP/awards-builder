@@ -858,3 +858,28 @@ details.sec[open]>summary::after{content:"";transform:rotate(225deg) translate(-
 .item.is-dragging{opacity:.4}
 .item.drop-before{box-shadow:0 -3px 0 0 var(--accent)}
 .item.drop-after{box-shadow:0 3px 0 0 var(--accent)}
+
+/* Simple / Advanced mode */
+.ph-tools{display:flex;align-items:center;gap:12px}
+.mode-switch button{padding:8px 14px;font-size:12px}
+.mode-switch button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.level-tag.mode-tag{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
+.user-add .user-adv{display:flex;margin-top:8px;align-items:flex-start;padding:6px 0;font-size:13px;color:var(--text)}
+.user-add .user-adv input{width:16px;height:16px;min-height:0;padding:0;margin-top:2px;flex:none}
+.user-adv span{display:grid;gap:2px;flex:1;min-width:0}
+.user-adv small{font-weight:500;color:var(--muted);font-size:12px}
+.mode-seg{min-width:170px}
+.mode-seg button{padding:7px 10px}
+.mode-fixed{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mode-fixed small{font-size:12px;color:var(--muted)}
+@media (max-width:640px){.mode-switch button{padding:7px 10px}}
+
+/* Long page names: shorten with "…" instead of widening the settings panel */
+.ed-head{grid-template-columns:minmax(0,1fr)}
+.ed-title{min-width:0}
+.ed-title .pill,.ed-title .hide-editor{flex:none}
+.sections,.award-group{grid-template-columns:minmax(0,1fr)}
+details.sec,.award-group{min-width:0}
+.sec-body,.items,.item{grid-template-columns:minmax(0,1fr)}
+.item-head strong{min-width:0}
+.ed-title h2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere;line-height:1.25}

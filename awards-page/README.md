@@ -43,6 +43,14 @@ Admins add more people on the **Users** screen (sidebar):
 - **Add an account**: username, optional name, password (**Generate** makes a strong one) and level. Afterwards a panel shows the login details once, with **Copy login details** (builder link, username and password, ready to paste into a private message). The same panel appears after **Reset password**.
 - Each account: change its level, **Reset password**, **Turn off** (logs them out and blocks logging in until turned back on) or **Delete**. Changes apply right away, even to someone already logged in.
 - You can't lower, turn off or delete your own account; another admin has to.
+
+**Simple and Advanced mode**
+
+- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip.
+- **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
+- Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
+- Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
+- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were.
 - Everyone except the owner can **Change password** from the top bar (needs their current password).
 - Passwords are stored only as scrypt hashes in `data/users.json`; at least 10 characters.
 

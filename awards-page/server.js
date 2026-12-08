@@ -58,7 +58,21 @@ function isSecure(req) {
   return env.cookieSecure || req.headers['x-forwarded-proto'] === 'https';
 }
 
-const OWNER = () => ({ id: 'owner', username: env.username, name: '', level: 'admin', owner: true });
+const OWNER = () => ({ id: 'owner', username: env.username, name: '', level: 'admin', advanced: true, owner: true });
+
+// Simple mode accounts edit only the Fields tab. When they save, everything set elsewhere
+// (design, colors, header, badges, the page's Awards history settings) is kept as it was.
+function keepAdvancedSettings(body, existing) {
+  const out = { ...body };
+  for (const k of ['theme', 'design', 'header', 'badges', 'historyDisplay']) out[k] = existing[k];
+  if (Array.isArray(body.awards)) {
+    out.awards = body.awards.map((a) => {
+      const old = (existing.awards || []).find((x) => x.id && x.id === a?.id);
+      return old ? { ...a, color: old.color, ink: old.ink } : a;
+    });
+  }
+  return out;
+}
 
 // The signed-in account, read fresh on every request so level changes, disabling and deleting apply right away.
 async function currentUser(req) {
@@ -260,6 +274,7 @@ async function api(req, res, p, m, me) {
 
 async function apiRoute(req, res, p, m, me, body) {
   const isAdmin = me.level === 'admin';
+  const canAdvanced = isAdmin || !!me.advanced;
   const adminOnly = () => json(res, 403, { error: 'Only admins can do that.' });
   const voteBase = `${baseUrl(req)}/vote/`;
 
@@ -327,7 +342,7 @@ async function apiRoute(req, res, p, m, me, body) {
       if (m === 'PUT') {
         if (id === me.id && (body.level === 'user' || body.disabled)) return json(res, 400, { error: 'You can\u2019t lower or disable your own account. Ask another admin.' });
         const changes = {};
-        for (const k of ['username', 'name', 'level', 'disabled', 'password']) if (k in body) changes[k] = body[k];
+        for (const k of ['username', 'name', 'level', 'advanced', 'disabled', 'password']) if (k in body) changes[k] = body[k];
         const user = await users.update(id, changes, env.username);
         if (changes.disabled || changes.password) await sessions.revokeUser(id, id === me.id ? cookies(req)[COOKIE] : null);
         return json(res, 200, { user });
@@ -383,7 +398,7 @@ async function apiRoute(req, res, p, m, me, body) {
     if (!existing) return json(res, 404, { error: 'Page not found.' });
     // store.get() already brings older pages up to date (awards list, design defaults).
     if (m === 'GET') return json(res, 200, { page: existing });
-    if (m === 'PUT') return json(res, 200, { page: await store.save(body, slug) });
+    if (m === 'PUT') return json(res, 200, { page: await store.save(canAdvanced ? body : keepAdvancedSettings(body, existing), slug) });
     if (m === 'DELETE') {
       if (!isAdmin) return adminOnly(); // users can make and edit pages, but only admins delete them
       await store.remove(slug);

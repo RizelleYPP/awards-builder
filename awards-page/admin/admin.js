@@ -57,6 +57,7 @@ const state = {
   newHistoryEntry: null,
   maxHistory: 500,
   editorHidden: (() => { try { return localStorage.getItem('apb-editor-hidden') === '1'; } catch { return false; } })(), // settings folded away for a bigger preview
+  mode: (() => { try { return localStorage.getItem('apb-mode') === 'simple' ? 'simple' : 'advanced'; } catch { return 'advanced'; } })(), // Simple or Advanced builder
   tab: (() => { try { const t = localStorage.getItem('apb-tab'); return ['design', 'history'].includes(t) ? t : 'content'; } catch { return 'content'; } })(),
 };
 
@@ -516,7 +517,6 @@ function renderEditor() {
     h('div', { class: 'ed-head' },
       h('div', { class: 'ed-title' },
         h('h2', { id: 'ed-name' }, pageTitleOf(p)),
-        h('span', { class: 'dirty-note', id: 'dirty-note' }),
         h('span', { class: 'pill' + (p.published ? ' live' : ''), id: 'ed-pill' }, p.published ? 'Live' : 'Draft'),
         h('button', { class: 'btn btn-sm btn-quiet hide-editor', type: 'button', onclick: () => setEditorHidden(true),
           title: 'Hide the settings for a bigger preview', 'aria-label': 'Hide settings' }, '\u2039 Hide')),
@@ -529,13 +529,14 @@ function renderEditor() {
         h('button', { class: 'btn btn-primary', id: 'save', type: 'button', onclick: save }, 'Save'),
         h('button', { class: 'btn btn-sm btn-quiet', id: 'discard', type: 'button', onclick: discardChanges, hidden: !state.dirty,
           title: 'Go back to the last saved version of this page' }, 'Discard changes'),
+        h('span', { class: 'dirty-note', id: 'dirty-note' }),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: duplicate }, 'Duplicate'),
         isAdmin() ? h('button', { class: 'btn btn-sm btn-quiet btn-quiet-danger', type: 'button', onclick: remove, title: 'Delete this page' }, 'Delete') : null),
       state.view === 'badges' ? h('label', { class: 'badge-page-pick' }, h('span', {}, 'Badges for'),
         h('select', { onchange: (e) => { const slug = e.target.value; e.target.value = state.loadedSlug; openPage(slug, { view: 'badges' }); } },
           state.pages.map((x) => h('option', { value: x.slug, selected: x.slug === state.loadedSlug }, x.name || x.slug))))
-      : h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' },
+      : isSimple() ? null : h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' },
         TABS.map(([key, text]) => h('button', {
           type: 'button', role: 'tab', id: `tab-${key}`, 'aria-selected': String(state.tab === key), 'aria-controls': 'sections',
           tabindex: state.tab === key ? '0' : '-1',
@@ -911,7 +912,7 @@ async function downloadBadge() {
 const pageTitleOf = (p) => p.awards.map((a) => a.fullName).filter(Boolean).join(' + ') || p.slug;
 
 function setTab(key) {
-  if (state.tab === key) return;
+  if (state.tab === key || (isSimple() && key !== 'content')) return;
   state.tab = key;
   try { localStorage.setItem('apb-tab', key); } catch {}
   renderEditor();
@@ -1061,6 +1062,7 @@ function enterView(view) {
 }
 
 async function showBadges() {
+  if (isSimple()) return;
   if (!state.pages.length) await loadList().catch(() => {});
   const slug = state.loadedSlug || state.pages[0]?.slug;
   if (!slug) { toast('Make a vote page first, then add badges to it.', true); return; }
@@ -1120,7 +1122,7 @@ const VIEW_TITLES = {
 function setPageHeader(view) {
   const [t, sub] = VIEW_TITLES[view] || VIEW_TITLES.dashboard;
   $('#ph-title').textContent = t;
-  $('#ph-sub').textContent = sub;
+  $('#ph-sub').textContent = view === 'editor' && isSimple() ? 'Edit the text, awards, nominations and steps; the preview updates as you type' : sub;
   document.title = `${t} \u00b7 Paysite Awards`;
 }
 
@@ -1556,8 +1558,8 @@ function renderDashboard() {
       h('span', { class: 'closed-when' }, `Closed ${relTime(a.deadline)}`),
       inHistory(a)
         ? h('span', { class: 'closed-done' }, '\u2713 In awards history')
-        : h('button', { class: 'btn btn-sm', type: 'button', onclick: () => openPageAt(a.page.slug, 'Awards history'),
-            title: 'Opens the page at Fields \u2192 Awards history, where you can add its nominations' }, 'Add to awards history'))))) : null;
+        : isSimple() ? null : h('button', { class: 'btn btn-sm', type: 'button', onclick: () => openPageAt(a.page.slug, 'Awards history'),
+            title: 'Opens the page at its History tab, where you can add its nominations' }, 'Add to awards history'))))) : null;
 
   const soonBox = soon.length ? h('section', { class: 'dash-card soon-box' },
     h('h2', {}, 'Voting closes soon'),
@@ -1610,6 +1612,7 @@ function renderDashboard() {
 // Opens a page on the tab holding one section, with that section open and in view (e.g. "Awards history").
 async function openPageAt(slug, sectionTitle) {
   state.tab = SECTIONS.find((sec) => sec.title === sectionTitle)?.tab || 'content';
+  if (isSimple()) state.tab = 'content';
   openSections.add(sectionTitle);
   await openPage(slug);
   if (state.loadedSlug !== slug) return; // stayed put (unsaved changes)
@@ -1762,6 +1765,33 @@ addEventListener('keydown', (e) => {
 
 // ---------- accounts ----------
 const isAdmin = () => state.me?.level === 'admin';
+// Simple mode: only the Fields tab. Advanced: design, badges and the page's awards history settings too.
+// Admins decide which Users may use Advanced (Users screen); everyone else always gets Simple.
+const canAdvanced = () => isAdmin() || !!state.me?.advanced;
+const isSimple = () => !canAdvanced() || state.mode === 'simple';
+function applyMode() {
+  const simple = isSimple();
+  const sw = $('#mode-switch');
+  sw.hidden = !canAdvanced();
+  sw.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === (simple ? 'simple' : 'advanced'))));
+  $('#nav-badges').hidden = simple;
+  document.body.classList.toggle('simple-mode', simple);
+  if (simple) {
+    if (state.view === 'badges') enterView('editor');
+    if (state.tab !== 'content') state.tab = 'content';
+  }
+  if (state.view) setPageHeader(state.view);
+  if (state.page && (state.view === 'editor' || state.view === 'badges')) renderEditor();
+  if (state.view === 'dashboard' && state.pages) renderDashboard();
+}
+function setMode(mode) {
+  if (!canAdvanced() || state.mode === mode) return;
+  state.mode = mode;
+  try { localStorage.setItem('apb-mode', mode); } catch {}
+  applyMode();
+  toast(mode === 'simple' ? 'Simple mode: just the fields' : 'Advanced mode: every setting');
+}
+$('#mode-switch').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
 const LEVEL_TEXT = { admin: 'Admin', user: 'User' };
 
 // Top bar: who is signed in. Admin-only parts of the builder show or hide from here.
@@ -1776,6 +1806,7 @@ function showMe() {
   $('#me').hidden = false;
   $('#change-pw').hidden = !!me.owner; // the owner's login lives in .env
   $('#nav-users').hidden = !isAdmin();
+  applyMode();
 }
 
 function randomPassword() {
@@ -1861,14 +1892,18 @@ function renderUsers() {
 
   const levels = h('div', { class: 'level-help' },
     h('div', {}, h('span', { class: 'level-tag is-admin' }, 'Admin'), h('span', {}, 'Everything, plus deleting vote pages and managing users.')),
-    h('div', {}, h('span', { class: 'level-tag' }, 'User'), h('span', {}, 'Makes and edits vote pages, badges and the awards history, and can publish. Can’t delete pages or see this screen.')));
+    h('div', {}, h('span', { class: 'level-tag' }, 'User'), h('span', {}, 'Makes and edits vote pages, badges and the awards history, and can publish. Can’t delete pages or see this screen.')),
+    h('div', {}, h('span', { class: 'level-tag mode-tag' }, 'Advanced'), h('span', {}, 'Simple mode shows only the Fields tab. Advanced mode adds Design, Badges and each page’s History settings. Admins always have Advanced; tick it for Users who should too.')));
 
   // --- add an account ---
-  const nu = { username: '', name: '', password: '', level: 'user' };
+  const nu = { username: '', name: '', password: '', level: 'user', advanced: false };
   const pw = h('input', { id: 'nu-password', type: 'text', autocomplete: 'new-password', spellcheck: false, oninput: (e) => (nu.password = e.target.value) });
   const levelSeg = h('div', { class: 'seg seg-field', role: 'group', 'aria-label': 'Level' },
     ['user', 'admin'].map((l) => h('button', { type: 'button', 'data-level': l, 'aria-pressed': String(nu.level === l),
-      onclick: (e) => { nu.level = l; levelSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === l))); } }, LEVEL_TEXT[l])));
+      onclick: (e) => { nu.level = l; levelSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === l))); advField.hidden = l === 'admin'; } }, LEVEL_TEXT[l])));
+  const advField = h('label', { class: 'check user-adv' },
+    h('input', { type: 'checkbox', onchange: (e) => (nu.advanced = e.target.checked) }),
+    h('span', {}, 'Enable Advanced mode', h('small', {}, 'Design, Badges and page History settings. Without it they only get the Fields tab.')));
   const add = h('form', { class: 'dash-card user-add', onsubmit: async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]');
@@ -1893,7 +1928,7 @@ function renderUsers() {
         h('div', { class: 'pw-row' }, pw,
           h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { pw.value = nu.password = randomPassword(); pw.select(); } }, 'Generate')),
         h('small', {}, `At least ${state.minPassword} characters. You can copy it after adding the account.`)),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Level'), levelSeg)),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Level'), levelSeg, advField)),
     h('div', {}, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Add account')));
 
   // --- accounts table ---
@@ -1909,6 +1944,15 @@ function renderUsers() {
             updateUser(u, { level: l }, `${u.username} is now ${l === 'admin' ? 'an Admin' : 'a User'}`);
           } },
           ['admin', 'user'].map((l) => h('option', { value: l, selected: u.level === l }, LEVEL_TEXT[l])));
+    // Which builder mode this account gets: a two-way switch for Users, fixed for Admins.
+    const modeCell = u.level === 'admin'
+      ? h('span', { class: 'mode-fixed', title: 'Admins always have every setting' }, h('span', { class: 'level-tag mode-tag' }, 'Advanced'), h('small', {}, 'always'))
+      : h('div', { class: 'seg seg-field mode-seg', role: 'group', 'aria-label': `Builder mode for ${u.username}` },
+          [[false, 'Simple'], [true, 'Advanced']].map(([adv, text]) => h('button', {
+            type: 'button', 'aria-pressed': String(!!u.advanced === adv),
+            title: adv ? 'Fields, Design, History and Badges' : 'Only the Fields tab',
+            onclick: () => { if (!!u.advanced !== adv) updateUser(u, { advanced: adv }, adv ? `Advanced mode enabled for ${u.username}` : `${u.username} now has Simple mode only`); },
+          }, text)));
     const actions = u.owner ? h('span', { class: 'muted-note' }, 'Set in .env')
       : h('div', { class: 'actions' },
         h('button', { class: 'btn btn-sm', type: 'button', onclick: async () => {
@@ -1932,6 +1976,7 @@ function renderUsers() {
         h('strong', {}, u.username), self ? h('span', { class: 'you-tag' }, 'You') : null),
         u.owner ? h('div', { class: 'cell-sub' }, 'Owner, from the .env file') : u.name ? h('div', { class: 'cell-sub' }, u.name) : null),
       h('td', {}, levelCell),
+      h('td', {}, modeCell),
       h('td', { class: u.disabled ? 'muted' : '' }, u.disabled ? 'Turned off' : 'Active'),
       h('td', { class: 'muted' }, u.owner ? '—' : u.lastLogin ? relTime(u.lastLogin) : 'Never'),
       h('td', {}, actions));
@@ -1939,7 +1984,7 @@ function renderUsers() {
   const table = h('div', { class: 'dash-card' },
     h('h2', {}, `Accounts (${state.users.length})`),
     h('div', { class: 'table-wrap' }, h('table', { class: 'dash-table users-table' },
-      h('thead', {}, h('tr', {}, ['Username', 'Level', 'Status', 'Last login', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', {}, h('tr', {}, ['Username', 'Level', 'Builder mode', 'Status', 'Last login', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, rows))));
 
   // Login details just set: shown once, with a button that copies them ready to send.

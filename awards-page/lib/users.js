@@ -2,6 +2,8 @@
 // Builder accounts, stored with the builder records. Passwords are kept as scrypt hashes only.
 //   admin: everything, plus the Users screen and deleting vote pages
 //   user:  make and edit vote pages, badges and the awards history
+//   advanced: whether a User may switch to Advanced mode (design, badges, page history settings).
+//             Admins always can; Users without it only get Simple mode (the Fields tab).
 // The .env login is the owner account: always an admin, never stored here, and can't be changed in the builder
 // (so there is always a way in).
 const records = require('./records');
@@ -19,7 +21,7 @@ function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
 }
 
 // What the builder sees: never the hash or salt.
-const pub = (u) => ({ id: u.id, username: u.username, name: u.name || '', level: u.level, disabled: !!u.disabled, createdAt: u.createdAt, lastLogin: u.lastLogin || null });
+const pub = (u) => ({ id: u.id, username: u.username, name: u.name || '', level: u.level, advanced: u.level === 'admin' || !!u.advanced, disabled: !!u.disabled, createdAt: u.createdAt, lastLogin: u.lastLogin || null });
 
 function checkPassword(pw) {
   pw = String(pw || '');
@@ -42,7 +44,7 @@ const displayName = (n) => String(n || '').trim().slice(0, 80);
 async function list() { return (await records.list('users')).map(pub); }
 async function get(id) { const u = await records.get('users', id); return u ? pub(u) : null; }
 
-async function create({ username, name, password, level: lv }, ownerName) {
+async function create({ username, name, password, level: lv, advanced }, ownerName) {
   const users = await records.list('users');
   if (users.length >= MAX_USERS) throw bad(`Up to ${MAX_USERS} accounts.`);
   const u = {
@@ -50,6 +52,7 @@ async function create({ username, name, password, level: lv }, ownerName) {
     username: checkUsername(username, users, ownerName),
     name: displayName(name),
     level: level(lv || 'user'),
+    advanced: !!advanced,
     ...hashPassword(checkPassword(password)),
     disabled: false,
     createdAt: new Date().toISOString(),
@@ -59,7 +62,7 @@ async function create({ username, name, password, level: lv }, ownerName) {
   return pub(u);
 }
 
-// changes: { name?, level?, disabled?, password? }
+// changes: { name?, level?, advanced?, disabled?, password? }
 async function update(id, changes, ownerName) {
   const users = await records.list('users');
   const u = users.find((x) => x.id === id);
@@ -67,6 +70,7 @@ async function update(id, changes, ownerName) {
   if ('username' in changes && changes.username !== u.username) u.username = checkUsername(changes.username, users, ownerName, id);
   if ('name' in changes) u.name = displayName(changes.name);
   if ('level' in changes) u.level = level(changes.level);
+  if ('advanced' in changes) u.advanced = !!changes.advanced;
   if ('disabled' in changes) u.disabled = !!changes.disabled;
   if (changes.password) Object.assign(u, hashPassword(checkPassword(changes.password)));
   await records.save('users', u, u.id);

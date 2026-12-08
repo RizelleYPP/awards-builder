@@ -220,7 +220,9 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   }</div>
       <p class="pick-hint">${tabs ? 'Pick an award to see its nominations and how to vote.' : 'Pick an award to jump to its section below.'}</p>`;
 
-  const emblems = awards.map((a, i) => `<div class="emblem" data-award="${keys[i]}" style="${colorVars(a)}"${i ? ' hidden' : ''}>${emblemHtml(a)}</div>`).join('');
+  const emblems = awards.map((a, i) => `<div class="emblem" data-award="${keys[i]}" style="${colorVars(a)}"${i ? ' hidden' : ''}>${emblemHtml(a)}</div>`).join('')
+    // dots for the automatic logo slider (shown by the script when 2+ awards are still open)
+    + (many ? `<div class="emblem-dots" hidden>${awards.map((a, i) => `<button type="button" class="emblem-dot" data-award="${keys[i]}" style="${colorVars(a)}" aria-label="Show the ${esc(a.name)} logo" aria-current="${i === 0}"></button>`).join('')}</div>` : '');
 
   // Badges switched on in the Badges tab. Where they go is a page setting:
   // top (in the top section, under the headline), award (inside each award's section) or footer (bottom of the page).
@@ -310,6 +312,14 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .emblem{aspect-ratio:4/3;max-width:100%;border-radius:6px;border:1px solid var(--line);display:grid;place-items:center;
   background:radial-gradient(60% 70% at 50% 45%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%),var(--surface)}
 .emblem img{max-width:72%;max-height:82%;object-fit:contain}
+/* Automatic logo slider (2+ open awards): the logo changes every 3 seconds, dots show which one */
+.emblem-dots{display:flex;justify-content:center;gap:2px;margin-top:10px}
+.emblem-dot{width:28px;height:24px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center}
+.emblem-dot::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--line);transition:width .3s,background .3s}
+.emblem-dot[aria-current="true"]::before{width:22px;background:var(--c)}
+.hero-media.is-sliding .emblem:not([hidden]){animation:emblem-in .6s ease both}
+@keyframes emblem-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hero-media.is-sliding .emblem:not([hidden]){animation:none}}
 .seal{width:min(62%,280px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;container-type:inline-size;
   border:3px solid var(--c);box-shadow:0 0 0 8px var(--surface),0 0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
 .seal div{display:grid;gap:4px;padding:12%}
@@ -501,6 +511,17 @@ ${header}
   var tabs=document.body.getAttribute('data-multi')==='tabs';
   var picks=[].slice.call(document.querySelectorAll('.pick'));
   var each=function(sel,fn){[].forEach.call(document.querySelectorAll(sel),fn);};
+  var media=document.querySelector('.hero-media'), dots=[].slice.call(document.querySelectorAll('.emblem-dot')), slideTimer=null, slidePaused=false;
+
+  // Show one award's logo at the top (and mark its dot).
+  function showLogo(key){
+    each('.emblem[data-award]',function(e){e.hidden=e.getAttribute('data-award')!==key;});
+    dots.forEach(function(d){d.setAttribute('aria-current',d.getAttribute('data-award')===key?'true':'false');});
+  }
+  function stopSlider(){
+    if(slideTimer){clearInterval(slideTimer);slideTimer=null;}
+    if(media){media.classList.remove('is-sliding');media.setAttribute('aria-live','polite');}
+  }
 
   // Pick an award: highlight its button, show its logo and (in tabs mode) only its section.
   function select(key,o){
@@ -512,14 +533,14 @@ ${header}
       b.setAttribute(tabs?'aria-selected':'aria-pressed',on?'true':'false');
       if(tabs)b.tabIndex=on?0:-1;
     });
-    each('.emblem[data-award]',function(e){e.hidden=e.getAttribute('data-award')!==key;});
+    showLogo(key);
     if(tabs){each('section.award',function(s){s.hidden=s.id!==key;});dispatchEvent(new Event('award-shown'));}
     if(o.hash){try{history.replaceState(null,'','#'+key);}catch(e){}}
     if(o.focus)btn.focus();
     if(o.scroll){var el=document.getElementById(key);if(el)el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});}
   }
   picks.forEach(function(b,i){
-    b.addEventListener('click',function(){select(b.getAttribute('data-award'),{scroll:true,hash:true});});
+    b.addEventListener('click',function(){stopSlider();select(b.getAttribute('data-award'),{scroll:true,hash:true});});
     if(tabs)b.addEventListener('keydown',function(e){
       var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
       if(!d)return;
@@ -530,6 +551,29 @@ ${header}
   // Direct links like /vote/page#award-name open with that award selected.
   function fromHash(){var k=decodeURIComponent(location.hash.slice(1));if(k)select(k,{scroll:!tabs});}
   if(picks.length){fromHash();addEventListener('hashchange',fromHash);}
+
+  // Automatic slider: with 2 or more awards still open for voting, the award logo at the top
+  // changes every 3 seconds. It pauses while the pointer or keyboard is on it, stops once the
+  // visitor picks an award, and stays off for people who ask for less motion.
+  function openKeys(){return picks.map(function(b){return b.getAttribute('data-award');}).filter(function(k){var s=document.getElementById(k);return s&&!s.classList.contains('is-closed');});}
+  if(media&&dots.length&&!reduce&&!location.hash&&openKeys().length>=2){
+    media.classList.add('is-sliding');
+    media.setAttribute('aria-live','off'); // don't announce every change
+    media.querySelector('.emblem-dots').hidden=false;
+    slideTimer=setInterval(function(){
+      if(slidePaused||document.hidden)return;
+      var keys=openKeys();
+      if(keys.length<2){stopSlider();return;}
+      var vis=document.querySelector('.emblem[data-award]:not([hidden])');
+      var i=keys.indexOf(vis?vis.getAttribute('data-award'):'');
+      showLogo(keys[(i+1)%keys.length]);
+    },3000);
+    media.addEventListener('mouseenter',function(){slidePaused=true;});
+    media.addEventListener('mouseleave',function(){slidePaused=false;});
+    media.addEventListener('focusin',function(){slidePaused=true;});
+    media.addEventListener('focusout',function(){slidePaused=false;});
+    dots.forEach(function(d){d.addEventListener('click',function(){stopSlider();showLogo(d.getAttribute('data-award'));});});
+  }
 
   // Countdowns, one per award. When one ends, that award switches to "Voting closed".
   each('.clock',function(clock){
