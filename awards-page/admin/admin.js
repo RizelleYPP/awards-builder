@@ -212,7 +212,6 @@ const SECTIONS = [
     itemFields: [['row2', [['category', 'Category', 'text'], ['nominee', 'Nominee', 'text']]], ['note', 'Note (optional)', 'text', { placeholder: 'e.g. scene URL' }], ['won', 'Won this award', 'toggle']] },
   { tab: 'content', award: true, title: 'How to vote', list: 'steps', itemLabel: 'Step', addLabel: '+ Add step', max: 10,
     status: (a) => a.showSteps === false ? ['Off', 'off'] : `${(a.steps || []).length} step${(a.steps || []).length === 1 ? '' : 's'}`,
-    itemTitle: (s) => String(s.text || '').replace(/\*\*/g, '').split(/\s+/).slice(0, 6).join(' '),
     help: 'Wrap words in **double stars** to make them bold.',
     toggle: ['showSteps', 'Show the "Step by step" section', 'toggle', { help: 'When off, the steps are hidden from the vote page.', rerender: true }],
     blank: () => ({ text: '', image: null }),
