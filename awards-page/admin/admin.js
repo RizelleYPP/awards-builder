@@ -229,6 +229,8 @@ const SECTIONS = [
     ['share.text', 'Post text for X', 'textarea', { help: 'X adds the link\'s own preview card (picture, title, description) under the post.' }],
   ] },
 
+  { tab: 'design', title: 'Match a site\'s look', open: true, kind: 'site-style',
+    help: 'Paste a site\'s address to use its colors, fonts and logo on this page. The layout stays the same. Check the preview, then Save.' },
   { tab: 'design', title: 'Layout & alignment', open: true, fields: [
     ['design.align', 'Text alignment', 'choice', { options: [['left', 'Left'], ['center', 'Center']] }],
     ['design.heroLayout', 'Award logo position', 'choice', { options: [['right', 'Right'], ['left', 'Left'], ['center', 'Center'], ['none', 'Hidden']] }],
@@ -292,6 +294,72 @@ async function getShareText(btn, url) {
     toast(`Filled from ${pv.siteName || new URL(pv.url).hostname}. Check the text, then Save.`);
   } catch (e) { toast(e.message, true); }
   finally { btn.disabled = false; btn.textContent = label; }
+}
+
+// Design tab: "Match a site's look". The server reads the site; this fills the Design settings to check before saving.
+const siteMatch = { url: '', colors: true, fonts: true, logo: true, awards: false, note: null };
+function siteStyleControls() {
+  const input = h('input', { id: 'site-style-url', type: 'url', placeholder: 'https://', value: siteMatch.url, oninput: (e) => { siteMatch.url = e.target.value; } });
+  const btn = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => matchSiteLook(btn) }, 'Match look');
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); matchSiteLook(btn); } });
+  const opt = (key, label) => h('label', { class: 'check', for: `site-style-${key}` },
+    h('input', { id: `site-style-${key}`, type: 'checkbox', checked: siteMatch[key], onchange: (e) => { siteMatch[key] = e.target.checked; } }), label);
+  const n = siteMatch.note;
+  return [
+    h('label', { class: 'field', for: 'site-style-url' }, h('span', {}, 'Site address'), h('div', { class: 'input-action' }, input, btn)),
+    h('div', { class: 'site-style-opts' }, opt('colors', 'Page colors'), opt('fonts', 'Fonts'), opt('logo', 'Logo in the header'), opt('awards', 'Award colors too')),
+    n ? h('div', { class: 'site-style-note', role: 'status' },
+      h('strong', {}, `Matched ${n.site}`),
+      n.swatches.length ? h('div', { class: 'site-style-swatches' }, n.swatches.map(([c, t]) => h('span', { title: `${t} ${c}` }, h('i', { style: `background:${c}` }), t))) : null,
+      h('ul', {}, n.lines.map((l) => h('li', {}, l)))) : null,
+  ];
+}
+async function matchSiteLook(btn) {
+  const url = siteMatch.url.trim();
+  if (!url) { toast('Paste the site\'s address first.', true); return; }
+  if (!siteMatch.colors && !siteMatch.fonts && !siteMatch.logo && !siteMatch.awards) { toast('Tick at least one thing to match.', true); return; }
+  btn.disabled = true; btn.textContent = 'Reading the site…';
+  try {
+    const { style: st } = await api('POST', '/site-style', { url });
+    const p = state.page, lines = [], swatches = [];
+    const t = st.theme;
+    if (siteMatch.colors) {
+      for (const k of ['background', 'surface', 'text', 'muted']) p.theme[k] = t[k];
+      if (t.accent) { p.theme.accent = t.accent; p.theme.accentInk = t.accentInk; }
+      swatches.push([t.background, 'Background'], [t.surface, 'Cards'], [t.text, 'Text']);
+      if (t.accent) swatches.push([t.accent, 'Accent']);
+      lines.push(t.accent ? 'Page colors updated.' : 'Page colors updated. No clear accent color was found, so the accent stayed as it was.');
+    }
+    if (siteMatch.awards) {
+      if (t.accent) { p.awards.forEach((a) => { a.color = t.accent; a.ink = t.accentInk; }); lines.push(`Award colors set to the site's accent.`); }
+      else lines.push('No clear accent color was found, so award colors stayed as they were.');
+    }
+    if (siteMatch.fonts) {
+      const f = st.fonts, say = (role, m) => {
+        if (!m) return `${role}: the site doesn't name a font, so it stayed as it was.`;
+        if (!m.use) return `${role}: the site uses ${m.found}, which isn't in the font list, so it stayed as it was.`;
+        return m.exact ? `${role}: ${m.use}.` : `${role}: ${m.use} (the site uses ${m.found}, which isn't in the font list).`;
+      };
+      if (f.heading?.use) p.design.headingFont = f.heading.use;
+      if (f.body?.use) p.design.bodyFont = f.body.use;
+      if (f.headingCase) p.design.headingCase = f.headingCase;
+      lines.push(say('Heading font', f.heading), say('Body font', f.body));
+      if (f.headingCase === 'upper') lines.push('Headings in ALL CAPS, like the site.');
+    }
+    if (siteMatch.logo) {
+      if (st.logo) {
+        p.header.logo = st.logo; p.header.show = true;
+        if (!p.header.logoLink) p.header.logoLink = st.url;
+        openSections.add('Header');
+        lines.push('Logo added to the header (saved in Assets › Logos).');
+        state.assets = null; // the library has a new image
+      } else lines.push('No logo was found on the site, so the header stayed as it was.');
+    }
+    siteMatch.note = { site: st.siteName, lines, swatches };
+    onChange('theme.background', p.theme.background, { rerender: true });
+    toast(`Matched ${st.siteName}. Check the preview, then Save.`);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = 'Match look'; }
 }
 
 // ---------- field builders ----------
@@ -612,6 +680,8 @@ function renderSection(sec) {
   let body;
   if (sec.kind === 'history') {
     body = historyControls();
+  } else if (sec.kind === 'site-style') {
+    body = siteStyleControls();
   } else if (sec.kind === 'award-colors') {
     body = p.awards.map((a, j) => h('div', { class: 'award-colors' },
       h('div', { class: 'award-colors-name' }, h('span', { class: 'swatch', style: `background:${a.color}` }), a.fullName || `Award ${j + 1}`),

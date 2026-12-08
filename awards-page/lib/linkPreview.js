@@ -53,26 +53,37 @@ function checkUrl(raw) {
   return u;
 }
 
-function get(u, deadline) {
+// One request. `kind` says what's expected back: 'html' and 'css' may be cut short at maxBytes
+// (only the top is needed); an 'image' must arrive whole.
+const KINDS = {
+  html: { accept: 'text/html,application/xhtml+xml', ok: (t) => !t || /html/i.test(t), wrong: 'That link isn’t a web page.' },
+  css: { accept: 'text/css,*/*;q=0.1', ok: (t) => !t || /css|text\/plain/i.test(t), wrong: 'That isn’t a stylesheet.' },
+  image: { accept: 'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8', ok: (t) => /^image\//i.test(t), wrong: 'That isn’t an image.' },
+};
+function get(u, deadline, kind, maxBytes) {
+  const k = KINDS[kind];
   return new Promise((resolve, reject) => {
     const lib = u.protocol === 'https:' ? https : http;
     const req = lib.get(u, {
       lookup: safeLookup,
       timeout: Math.max(500, deadline - Date.now()),
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; AwardsPageBuilder/1.0; link preview)', accept: 'text/html,application/xhtml+xml', 'accept-encoding': 'gzip, deflate, br', 'accept-language': 'en' },
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; AwardsPageBuilder/1.0; link preview)', accept: k.accept, 'accept-encoding': 'gzip, deflate, br', 'accept-language': 'en' },
     }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.resume(); return resolve({ redirect: new URL(res.headers.location, u) }); }
       if (res.statusCode !== 200) { res.resume(); return reject(fail(`That page answered with an error (${res.statusCode}).`)); }
-      const type = String(res.headers['content-type'] || '');
-      if (type && !/html/i.test(type)) { res.resume(); return reject(fail('That link isn’t a web page.')); }
+      const type = String(res.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      if (!k.ok(type)) { res.resume(); return reject(fail(k.wrong)); }
       const enc = String(res.headers['content-encoding'] || '').toLowerCase();
       const body = enc === 'gzip' ? res.pipe(zlib.createGunzip()) : enc === 'deflate' ? res.pipe(zlib.createInflate())
         : enc === 'br' ? res.pipe(zlib.createBrotliDecompress()) : res;
       const chunks = []; let size = 0, done = false;
-      const finish = () => { if (done) return; done = true; req.destroy(); resolve({ html: Buffer.concat(chunks).toString('utf8') }); };
-      body.on('data', (c) => { chunks.push(c); size += c.length; if (size >= MAX_BYTES) finish(); });
+      const finish = () => { if (done) return; done = true; req.destroy(); resolve({ body: Buffer.concat(chunks), type }); };
+      body.on('data', (c) => {
+        chunks.push(c); size += c.length;
+        if (size >= maxBytes) { if (kind === 'image') { done = true; req.destroy(); reject(fail('That image is too big.')); } else finish(); }
+      });
       body.on('end', finish);
-      body.on('error', (e) => (size ? finish() : reject(e)));
+      body.on('error', (e) => (size && kind !== 'image' ? finish() : reject(e)));
     });
     const tooSlow = () => req.destroy(fail('That page took too long to answer.'));
     const timer = setTimeout(tooSlow, Math.max(500, deadline - Date.now())); // whole request, not just quiet time
@@ -80,6 +91,19 @@ function get(u, deadline) {
     req.on('close', () => clearTimeout(timer));
     req.on('error', reject);
   });
+}
+
+// Fetches a public URL safely, following a few redirects (each one checked again).
+// Resolves to { body: Buffer, type, url } with the final address.
+async function fetchSafe(raw, { kind = 'html', maxBytes = MAX_BYTES, deadline = Date.now() + TIMEOUT_MS } = {}) {
+  let u = checkUrl(raw);
+  for (let i = 0; i <= MAX_REDIRECTS; i++) {
+    let r;
+    try { r = await get(u, deadline, kind, maxBytes); } catch (e) { throw e.status ? e : fail('Couldn’t reach that page. Check the link.'); }
+    if (r.redirect) { u = checkUrl(r.redirect.toString()); continue; }
+    return { ...r, url: u.toString() };
+  }
+  throw fail('That link redirects too many times.');
 }
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
@@ -108,17 +132,11 @@ function parse(html) {
 }
 
 async function fetchPreview(raw) {
-  let u = checkUrl(raw);
-  const deadline = Date.now() + TIMEOUT_MS;
-  for (let i = 0; i <= MAX_REDIRECTS; i++) {
-    let r;
-    try { r = await get(u, deadline); } catch (e) { throw e.status ? e : fail('Couldn’t reach that page. Check the link, or fill the text in by hand.'); }
-    if (r.redirect) { u = checkUrl(r.redirect.toString()); continue; }
-    const out = parse(r.html);
-    if (!out.title && !out.description) throw fail('That page has no title or description to use.');
-    return { ...out, url: u.toString() };
-  }
-  throw fail('That link redirects too many times.');
+  let r;
+  try { r = await fetchSafe(raw); } catch (e) { throw /reach/.test(e.message) ? fail('Couldn’t reach that page. Check the link, or fill the text in by hand.') : e; }
+  const out = parse(r.body.toString('utf8'));
+  if (!out.title && !out.description) throw fail('That page has no title or description to use.');
+  return { ...out, url: r.url };
 }
 
-module.exports = { fetchPreview, parse, checkUrl, isPrivate };
+module.exports = { fetchPreview, fetchSafe, parse, decode, checkUrl, isPrivate, fail, TIMEOUT_MS };

@@ -23,6 +23,7 @@ const templates = require('./lib/templates');
 const assets = require('./lib/assets');
 const users = require('./lib/users');
 const linkPreview = require('./lib/linkPreview');
+const siteStyle = require('./lib/siteStyle');
 const { defaults, defaultAward, defaultBadge, validate, pageName, FONTS, HEADING_FONTS, BODY_FONTS, MAX_AWARDS, MAX_BADGES, SLUG_RE } = require('./lib/page');
 const { renderPage, notFoundPage } = require('./lib/render');
 
@@ -405,6 +406,17 @@ async function apiRoute(req, res, p, m, me, body) {
 
   // Share strip: read a link's share title and description (Open Graph tags) so the editor can use them.
   if (p === '/link-preview' && m === 'POST') return json(res, 200, { preview: await linkPreview.fetchPreview(body.url) });
+
+  // Design tab, "Match a site's look": colors, fonts and a logo read from another site (Advanced mode only).
+  if (p === '/site-style' && m === 'POST') {
+    if (!canAdvanced) return json(res, 403, { error: 'Matching a site\'s look is part of Advanced mode.' });
+    const style = await siteStyle.readSiteStyle(body.url);
+    let logo = null;
+    if (style.logo) {
+      try { logo = (await assets.add({ data: style.logo.data, name: `${style.siteName} logo`, folder: 'logos' }, me.username)).asset.url; } catch { logo = null; }
+    }
+    return json(res, 200, { style: { ...style, logo } });
+  }
 
   if (p === '/preview' && m === 'POST') {
     let page;

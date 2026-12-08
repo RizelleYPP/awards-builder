@@ -896,3 +896,11 @@ details.sec,.award-group{min-width:0}
 .input-action{display:flex;gap:8px;align-items:center;min-width:0}
 .input-action input{flex:1 1 auto;min-width:0}
 .input-action .btn{flex:none;white-space:nowrap}
+
+/* Design tab: Match a site's look */
+.site-style-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+.site-style-note{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--raised);font-size:13px}
+.site-style-note ul{margin:0;padding-left:18px;display:grid;gap:4px;color:var(--muted)}
+.site-style-swatches{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
+.site-style-swatches span{display:inline-flex;align-items:center;gap:6px}
+.site-style-swatches i{width:14px;height:14px;border-radius:4px;border:1px solid var(--line-strong);display:inline-block}
