@@ -47,11 +47,14 @@ const previews = new Map(); // id -> { html, exp }
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 
+// decodeURIComponent that gives null (not an error) for a badly encoded value like "%E0".
+function decodeSafe(s) { try { return decodeURIComponent(s); } catch { return null; } }
+
 function cookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) out[part.slice(0, i).trim()] = decodeSafe(part.slice(i + 1).trim()) ?? '';
   }
   return out;
 }
@@ -186,7 +189,7 @@ async function handle(req, res) {
   // Public vote page
   const vote = /^\/vote\/([^/]+)$/.exec(p);
   if (vote && (m === 'GET' || m === 'HEAD')) {
-    const page = await store.get(decodeURIComponent(vote[1]).toLowerCase());
+    const page = await store.get(String(decodeSafe(vote[1]) ?? '').toLowerCase());
     if (!page || !page.published) return send(res, 404, notFoundPage(), PUBLIC_HEADERS);
     return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list(), cardImage: await cardImageOf(page, baseUrl(req)) }), PUBLIC_HEADERS);
   }
@@ -277,7 +280,9 @@ async function api(req, res, p, m, me) {
     if (origin && new URL(origin).host !== req.headers.host) return json(res, 403, { error: 'Request blocked.' });
   }
   const body = m === 'GET' || m === 'DELETE' ? null : JSON.parse((await readBody(req)) || '{}');
-  if (m === 'GET') return apiRoute(req, res, p, m, me, body);
+  // Reads, previews and fetching other sites change nothing stored (their library images are saved
+  // under the write queue on their own), so they don't wait behind other people's saves.
+  if (m === 'GET' || (m === 'POST' && ['/link-preview', '/site-style', '/preview'].includes(p))) return apiRoute(req, res, p, m, me, body);
   return records.write(async () => {
     const active = await currentUser(req);
     if (!active) return json(res, 401, { error: 'Your session ended. Log in again.' });
@@ -386,14 +391,25 @@ async function apiRoute(req, res, p, m, me, body) {
   }
 
   // Shared awards history (one list for the whole builder)
-  if (p === '/history' && m === 'GET') return json(res, 200, { entries: await history.list() });
-  if (p === '/history' && m === 'PUT') return json(res, 200, { entries: await history.save(body.entries) });
-  if (p === '/history/import' && m === 'POST') return json(res, 200, await history.importEntries(body.entries));
+  // The history is one list everyone shares. Each save says which version it started from; if someone
+  // else saved in between, it's refused instead of quietly wiping their changes.
+  if (p === '/history' && m === 'GET') { const entries = await history.list(); return json(res, 200, { entries, version: history.version(entries) }); }
+  if (p === '/history' && m === 'PUT') {
+    if (body.version && body.version !== history.version(await history.list())) {
+      return json(res, 409, { error: 'Someone else saved the awards history since you opened it. Copy anything you added, then reload the page to see their changes.' });
+    }
+    const entries = await history.save(body.entries);
+    return json(res, 200, { entries, version: history.version(entries) });
+  }
+  if (p === '/history/import' && m === 'POST') { const r = await history.importEntries(body.entries); return json(res, 200, { ...r, version: history.version(r.entries) }); }
 
   if (p === '/pages' && m === 'POST') {
-    let slug = String(body.slug || 'new-award').toLowerCase();
-    const base = SLUG_RE.test(slug) ? slug : 'new-award';
-    for (let n = 2; await store.exists(slug) || !SLUG_RE.test(slug); n++) slug = `${base}-${n}`;
+    // Tidy the requested link name (e.g. "my-page-copy", "my-page-Jane."), then add -2, -3… until it's free.
+    // The number is fitted inside the 64-character limit, so this always ends.
+    const tidy = String(body.slug || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').slice(0, 64).replace(/^-+|-+$/g, '');
+    const base = SLUG_RE.test(tidy) ? tidy : 'new-award';
+    let slug = base;
+    for (let n = 2; await store.exists(slug); n++) slug = `${base.slice(0, 63 - String(n).length).replace(/-+$/, '')}-${n}`;
     let page;
     if (body.template) {
       page = templates.build(String(body.template), slug);
@@ -423,7 +439,7 @@ async function apiRoute(req, res, p, m, me, body) {
     if (preview.image) {
       try {
         const r = await linkPreview.fetchSafe(preview.image, { kind: 'image', maxBytes: assets.MAX_BYTES });
-        imageUrl = (await assets.add({ data: `data:${r.type};base64,${r.body.toString('base64')}`, name: `${preview.siteName || new URL(preview.url).hostname} share picture`, folder: 'thumbnails' }, me.username)).asset.url;
+        imageUrl = (await records.write(() => assets.add({ data: `data:${r.type};base64,${r.body.toString('base64')}`, name: `${preview.siteName || new URL(preview.url).hostname} share picture`, folder: 'thumbnails' }, me.username))).asset.url;
       } catch { imageUrl = null; } // no picture is fine; the text still fills in
     }
     return json(res, 200, { preview: { ...preview, imageUrl } });
@@ -435,7 +451,7 @@ async function apiRoute(req, res, p, m, me, body) {
     const style = await siteStyle.readSiteStyle(body.url);
     let logo = null;
     if (style.logo) {
-      try { logo = (await assets.add({ data: style.logo.data, name: `${style.siteName} logo`, folder: 'logos' }, me.username)).asset.url; } catch { logo = null; }
+      try { logo = (await records.write(() => assets.add({ data: style.logo.data, name: `${style.siteName} logo`, folder: 'logos' }, me.username))).asset.url; } catch { logo = null; }
     }
     return json(res, 200, { style: { ...style, logo } });
   }
@@ -453,7 +469,7 @@ async function apiRoute(req, res, p, m, me, body) {
 
   const one = /^\/pages\/([^/]+)$/.exec(p);
   if (one) {
-    const slug = decodeURIComponent(one[1]);
+    const slug = decodeSafe(one[1]) ?? '';
     const existing = await store.get(slug);
     if (!canSee(existing)) return json(res, 404, { error: 'Page not found.' });
     // store.get() already brings older pages up to date (awards list, design defaults).

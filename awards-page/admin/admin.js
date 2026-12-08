@@ -1215,6 +1215,7 @@ async function openPage(slug, { force = false, view = 'editor' } = {}) {
     state.awardIdx = 0;
     state.badgeIdx = 0;
     state.dirty = false;
+    state.previewClosed = false; // "preview after voting closes" is for the page it was ticked on
     try { history.replaceState(null, '', '#' + page.slug); } catch {}
     enterView(view);
     renderList();
@@ -1284,7 +1285,7 @@ function setView(view) {
 
 // ---------- shared awards history ----------
 async function loadHistory() {
-  try { state.hist = (await api('GET', '/history')).entries; } catch (e) { toast(e.message, true); }
+  try { const r = await api('GET', '/history'); state.hist = r.entries; state.histVersion = r.version; } catch (e) { toast(e.message, true); }
 }
 
 async function showHistory({ force = false } = {}) {
@@ -1308,7 +1309,9 @@ async function saveHistory() {
   const b = $('#hist-save');
   if (b) { b.disabled = true; b.textContent = 'Saving\u2026'; b.classList.add('is-saving'); }
   try {
-    state.hist = (await api('PUT', '/history', { entries: state.hist })).entries;
+    const r = await api('PUT', '/history', { entries: state.hist, version: state.histVersion });
+    state.hist = r.entries;
+    state.histVersion = r.version;
     state.histDirty = false;
     renderHistory();
     toast('Awards history saved');
@@ -1568,6 +1571,7 @@ async function importNominations() {
   try {
     const r = await api('POST', '/history/import', { entries });
     state.hist = r.entries;
+    state.histVersion = r.version;
     renderEditor();
     schedulePreview();
     toast(`Awards history: ${r.added} added, ${r.updated} updated`);
@@ -1797,17 +1801,25 @@ async function openPageAt(slug, sectionTitle) {
 }
 
 async function save() {
-  if (!state.page) return;
+  if (!state.page || state.saving) return;
+  state.saving = true;
   const b = $('#save');
   b.disabled = true;
   b.textContent = 'Saving…';
   b.classList.add('is-saving');
   try {
     await refreshBadgePictures(); // the vote page uses each badge's stored picture, so bring them all up to date
+    const sent = JSON.stringify(state.page);
     const { page } = await api('PUT', '/pages/' + encodeURIComponent(state.loadedSlug), state.page);
-    state.page = page;
     state.loadedSlug = page.slug;
-    state.dirty = false;
+    if (JSON.stringify(state.page) === sent) {
+      state.page = page;
+      state.dirty = false;
+    } else {
+      // Changes were made while saving: keep them (still unsaved), take only what the server set.
+      Object.assign(state.page, { createdAt: page.createdAt, updatedAt: page.updatedAt, owner: page.owner });
+      state.dirty = true;
+    }
     try { history.replaceState(null, '', '#' + page.slug); } catch {}
     await loadList();
     renderEditor();
@@ -1815,6 +1827,7 @@ async function save() {
   } catch (e) {
     toast(e.message, true);
   } finally {
+    state.saving = false;
     $('#save')?.classList.remove('is-saving');
     updateDirtyUi(); // "Save" while there are changes, "Saved" once there aren't
   }
@@ -1926,7 +1939,7 @@ function setPagesOpen(open) {
 $('#nav-pages').addEventListener('click', () => setPagesOpen($('#nav-pages').getAttribute('aria-expanded') !== 'true'));
 try { if (localStorage.getItem('apb-pages-open') === '0') setPagesOpen(false); } catch {}
 addEventListener('hashchange', () => {
-  const slug = decodeURIComponent(location.hash.slice(1));
+  let slug = ''; try { slug = decodeURIComponent(location.hash.slice(1)); } catch {}
   if (!slug) { if (state.view !== 'dashboard') showDashboard(); return; }
   if (slug !== state.loadedSlug && state.pages.some((p) => p.slug === slug)) openPage(slug);
 });
@@ -2434,7 +2447,7 @@ $('#assets-view').addEventListener('drop', async (e) => {
     await loadHistory();
     await loadList();
     // Opens on the dashboard, unless the address names a page (e.g. /admin#my-page).
-    const wanted = decodeURIComponent(location.hash.slice(1));
+    let wanted = ''; try { wanted = decodeURIComponent(location.hash.slice(1)); } catch {}
     if (state.pages.some((p) => p.slug === wanted)) await openPage(wanted, { force: true });
     else await showDashboard({ force: true });
   } catch (e) { toast(e.message, true); }

@@ -575,7 +575,7 @@ ${header}
     });
   });
   // Direct links like /vote/page#award-name open with that award selected.
-  function fromHash(){var k=decodeURIComponent(location.hash.slice(1));if(k)select(k,{scroll:!tabs});}
+  function fromHash(){var k='';try{k=decodeURIComponent(location.hash.slice(1));}catch(e){}if(k)select(k,{scroll:!tabs});}
   if(picks.length){fromHash();addEventListener('hashchange',fromHash);}
 
   // Automatic slider: with 2 or more awards still open for voting, the award logo at the top
@@ -609,7 +609,7 @@ ${header}
       var ms=end-Date.now();
       if(ms<=0){section.classList.add('is-closed');ms=0;
         // voting just closed: show the page without it (after a moment, so it isn't abrupt)
-        if(document.body.getAttribute('data-after-close')==='history'&&!window.__reloading){window.__reloading=true;setTimeout(function(){location.reload();},2500);}
+        if(document.body.getAttribute('data-after-close')==='history'&&!window.__reloading&&ms>-120000){window.__reloading=true;setTimeout(function(){location.reload();},Math.min(60000,2500-ms));}
       }
       var v=[Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60];
       for(var i=0;i<4;i++)cells[i].textContent=String(v[i]).padStart(2,'0');

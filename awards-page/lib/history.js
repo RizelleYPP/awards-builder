@@ -97,4 +97,7 @@ async function save(entries) {
   return clean;
 }
 
-module.exports = { list, save, importEntries, defaultEntry, MAX_ENTRIES };
+// A short fingerprint of the saved list, so a save from an out-of-date copy can be spotted.
+function version(entries) { return require('node:crypto').createHash('sha1').update(JSON.stringify(entries)).digest('hex').slice(0, 16); }
+
+module.exports = { list, save, importEntries, defaultEntry, version, MAX_ENTRIES };

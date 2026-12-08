@@ -596,7 +596,7 @@ h1,h2,h3{letter-spacing:-.01em}
 .linkish{font-weight:600}
 
 /* Stat tiles: label, big number, note, and a round icon in the corner */
-.tiles{gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.tiles{gap:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .tile{position:relative;padding:18px 20px;gap:6px;border-radius:12px}
 .tile-label{font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);padding-right:52px}
 .tile-value{font-family:var(--font-body);font-weight:700;font-size:28px;letter-spacing:-.02em;line-height:1.15}
