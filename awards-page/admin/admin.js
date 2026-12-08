@@ -57,7 +57,7 @@ const state = {
   newHistoryEntry: null,
   maxHistory: 500,
   editorHidden: (() => { try { return localStorage.getItem('apb-editor-hidden') === '1'; } catch { return false; } })(), // settings folded away for a bigger preview
-  tab: (() => { try { const t = localStorage.getItem('apb-tab'); return t === 'design' || t === 'badges' ? t : 'content'; } catch { return 'content'; } })(),
+  tab: (() => { try { const t = localStorage.getItem('apb-tab'); return ['design', 'history'].includes(t) ? t : 'content'; } catch { return 'content'; } })(),
 };
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -121,7 +121,7 @@ const TIME_ZONES = (() => {
 
 // ---------- form schema ----------
 // Each section: tab, title, optional help, and fields [path, label, type, extra].
-const TABS = [['content', 'Fields'], ['design', 'Design'], ['badges', 'Badges']];
+const TABS = [['content', 'Fields'], ['design', 'Design'], ['history', 'History']];
 
 // Badges tab: settings for the badge picked in the badge switcher. Paths are relative to that badge.
 const TEXT_SIZE_OPTIONS = [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'X-Large']];
@@ -216,7 +216,7 @@ const SECTIONS = [
     toggle: ['showSteps', 'Show the "Step by step" section', 'toggle', { help: 'When off, the steps are hidden from the vote page.', rerender: true }],
     blank: () => ({ text: '', image: null }),
     itemFields: [['text', 'Instructions', 'textarea'], ['image', 'Screenshot (optional)', 'image']] },
-  { tab: 'content', title: 'Awards history', kind: 'history',
+  { tab: 'history', title: 'Awards history', kind: 'history', open: true,
     status: (p) => { const hd = p.historyDisplay || {}; return hd.show || hd.showWinners ? 'On' : ['Off', 'off']; },
     help: 'Show past and recent results from the shared Awards history. They stay on the page after voting closes.' },
   { tab: 'content', title: 'Share strip', status: (p) => p.share?.show ? 'On' : ['Off', 'off'], fields: [
@@ -408,6 +408,7 @@ function refreshLabels() {
 
 const hasContent = (item) => Object.entries(item || {}).some(([k, v]) => k !== 'id' && v !== '' && v != null && v !== false);
 
+let listDrag = null; // the list item being dragged: { list, from }
 function buildList(sec) {
   const arr = getPath(state.page, sec.list) || [];
   const move = (i, d) => { const [x] = arr.splice(i, 1); arr.splice(i + d, 0, x); onChange(sec.list, arr, { rerender: true }); };
@@ -427,15 +428,53 @@ function buildList(sec) {
     last?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     last?.querySelector('input[type=text], textarea')?.focus({ preventScroll: true });
   };
+  // Drag an item by its header to a new place (the arrows still work, e.g. on touch screens).
+  const clearDrop = () => document.querySelectorAll('.item.drop-before, .item.drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+  const dropAfter = (el, e) => { const r = el.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+  const dragItem = (el, i) => ({
+    ondragstart: (e) => {
+      listDrag = { list: sec.list, from: i };
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('application/x-apb-item', String(i)); } catch {}
+      requestAnimationFrame(() => el.classList.add('is-dragging'));
+    },
+    ondragend: () => { el.draggable = false; el.classList.remove('is-dragging'); clearDrop(); listDrag = null; },
+    ondragover: (e) => {
+      if (listDrag?.list !== sec.list) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const after = dropAfter(el, e);
+      if (!el.classList.contains(after ? 'drop-after' : 'drop-before')) { clearDrop(); el.classList.add(after ? 'drop-after' : 'drop-before'); }
+    },
+    ondragleave: (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop-before', 'drop-after'); },
+    ondrop: (e) => {
+      if (listDrag?.list !== sec.list) return;
+      e.preventDefault();
+      const from = listDrag.from;
+      let to = i + (dropAfter(el, e) ? 1 : 0);
+      if (to > from) to--;
+      clearDrop();
+      if (to === from) return;
+      const [x] = arr.splice(from, 1);
+      arr.splice(to, 0, x);
+      onChange(sec.list, arr, { rerender: true });
+    },
+  });
   return h('div', { class: 'items', 'data-list': sec.list },
-    arr.map((item, i) => h('div', { class: 'item' },
-      h('div', { class: 'item-head' },
+    arr.map((item, i) => { const el = h('div', { class: 'item' },
+      h('div', { class: 'item-head', title: 'Drag to reorder',
+        // only the header starts a drag, so selecting text in the fields still works
+        onmousedown: (e) => { if (!e.target.closest('button')) el.draggable = true; },
+        onmouseup: () => { el.draggable = false; } },
+        h('span', { class: 'drag-grip', 'aria-hidden': 'true' }, '\u283F'),
         h('strong', {}, h('span', { class: 'item-num' }, `${sec.itemLabel} ${i + 1}`),
           sec.itemTitle ? h('span', { class: 'item-title', 'data-item-title': sec.list, 'data-item-idx': String(i), 'data-item-sec': sec.title }, sec.itemTitle(item) || '') : null),
         h('button', { class: 'btn btn-sm icon-btn btn-quiet', type: 'button', title: 'Move up', 'aria-label': `Move ${sec.itemLabel} ${i + 1} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
         h('button', { class: 'btn btn-sm icon-btn btn-quiet', type: 'button', title: 'Move down', 'aria-label': `Move ${sec.itemLabel} ${i + 1} down`, disabled: i === arr.length - 1, onclick: () => move(i, 1) }, '↓'),
         h('button', { class: 'btn btn-sm icon-btn btn-quiet', type: 'button', title: 'Remove', 'aria-label': `Remove ${sec.itemLabel} ${i + 1}`, onclick: () => removeItem(i) }, '✕')),
-      buildFields(sec.itemFields, item, `${sec.list}.${i}.`))),
+      buildFields(sec.itemFields, item, `${sec.list}.${i}.`));
+    for (const [k, fn] of Object.entries(dragItem(el, i))) el.addEventListener(k.slice(2), fn);
+    return el; }),
     arr.length < sec.max
       ? h('button', { class: 'btn btn-sm add-item', type: 'button', onclick: add }, sec.addLabel)
       : null);
@@ -493,7 +532,10 @@ function renderEditor() {
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: duplicate }, 'Duplicate'),
         isAdmin() ? h('button', { class: 'btn btn-sm btn-quiet btn-quiet-danger', type: 'button', onclick: remove, title: 'Delete this page' }, 'Delete') : null),
-      h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' },
+      state.view === 'badges' ? h('label', { class: 'badge-page-pick' }, h('span', {}, 'Badges for'),
+        h('select', { onchange: (e) => { const slug = e.target.value; e.target.value = state.loadedSlug; openPage(slug, { view: 'badges' }); } },
+          state.pages.map((x) => h('option', { value: x.slug, selected: x.slug === state.loadedSlug }, x.name || x.slug))))
+      : h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Settings' },
         TABS.map(([key, text]) => h('button', {
           type: 'button', role: 'tab', id: `tab-${key}`, 'aria-selected': String(state.tab === key), 'aria-controls': 'sections',
           tabindex: state.tab === key ? '0' : '-1',
@@ -1011,8 +1053,25 @@ async function loadList() {
   renderList();
 }
 
-async function openPage(slug, { force = false } = {}) {
-  if (!force && slug === state.loadedSlug) return;
+// The Badges screen is the page editor showing only a page's badges (with a page picker instead of the tabs).
+function enterView(view) {
+  if (view === 'badges') { if (state.tab !== 'badges') state.pageTab = state.tab; state.tab = 'badges'; }
+  else if (state.tab === 'badges') state.tab = state.pageTab || 'content';
+  setView(view);
+}
+
+async function showBadges() {
+  if (!state.pages.length) await loadList().catch(() => {});
+  const slug = state.loadedSlug || state.pages[0]?.slug;
+  if (!slug) { toast('Make a vote page first, then add badges to it.', true); return; }
+  await openPage(slug, { view: 'badges' });
+}
+
+async function openPage(slug, { force = false, view = 'editor' } = {}) {
+  if (!force && slug === state.loadedSlug) {
+    if (state.page) { enterView(view); renderList(); renderEditor(); }
+    return;
+  }
   if (!force && !leaveOk()) return;
   try {
     const { page } = await api('GET', '/pages/' + encodeURIComponent(slug));
@@ -1022,7 +1081,7 @@ async function openPage(slug, { force = false } = {}) {
     state.badgeIdx = 0;
     state.dirty = false;
     try { history.replaceState(null, '', '#' + page.slug); } catch {}
-    setView('editor');
+    enterView(view);
     renderList();
     renderEditor();
     refreshPreview();
@@ -1052,10 +1111,11 @@ const TILE_ICONS = {
 // The page header: what this screen is.
 const VIEW_TITLES = {
   dashboard: ['Dashboard', 'Everything happening across your vote pages'],
-  history: ['Awards history', 'Past and recent results, shown on any vote page that turns them on (Fields tab \u2192 Awards history)'],
+  history: ['Awards history', 'Past and recent results, shown on any vote page that turns them on (History tab)'],
   assets: ['Assets', 'Every image in one place: upload once, then pick it from any image field with Library'],
   users: ['Users', 'Who can log in to the builder'],
-  editor: ['Vote pages', 'Edit the content, design and badges; the preview updates as you type'],
+  editor: ['Vote pages', 'Edit the content and design; the preview updates as you type'],
+  badges: ['Badges', 'Make award badges for a vote page and choose where they show on it'],
 };
 function setPageHeader(view) {
   const [t, sub] = VIEW_TITLES[view] || VIEW_TITLES.dashboard;
@@ -1083,6 +1143,7 @@ function setView(view) {
   $('#nav-dashboard').setAttribute('aria-current', dash ? 'page' : 'false');
   $('#nav-history').setAttribute('aria-current', histView ? 'page' : 'false');
   $('#nav-pages').setAttribute('aria-current', view === 'editor' ? 'page' : 'false'); // a page is open
+  $('#nav-badges').setAttribute('aria-current', view === 'badges' ? 'page' : 'false');
 }
 
 // ---------- shared awards history ----------
@@ -1189,7 +1250,7 @@ function renderHistory() {
 
   const head = h('div', { class: 'dash-head' },
     h('div', {}, h('h1', {}, 'Awards history'),
-      h('p', {}, 'Past and recent results, entered once and shown on any vote page that turns them on (Fields tab → Awards history).')),
+      h('p', {}, 'Past and recent results, entered once and shown on any vote page that turns them on (History tab).')),
     h('div', { class: 'hist-actions' },
       h('span', { class: 'dirty-note', id: 'hist-dirty' }),
       h('button', { class: 'btn btn-sm btn-quiet', id: 'hist-discard', type: 'button', onclick: discardHistory }, 'Discard changes'),
@@ -1199,7 +1260,7 @@ function renderHistory() {
   if (!state.hist.length) {
     el.replaceChildren(head, h('div', { class: 'dash-empty' },
       h('h2', {}, 'No awards yet'),
-      h('p', {}, 'Add wins and nominations from past and recent award shows, or use "Add this page’s nominations to Awards history" on a vote page (Fields tab → Awards history).'),
+      h('p', {}, 'Add wins and nominations from past and recent award shows, or use "Add this page’s nominations to Awards history" on a vote page (History tab).'),
       h('button', { class: 'btn btn-primary', type: 'button', onclick: addHistoryEntry }, '+ Add entry')));
     updateHistSaveUi();
     return;
@@ -1262,7 +1323,7 @@ function histForm(e) {
       histInput(e, 'title', 'Scene or title', { placeholder: 'e.g. Bound For Five' })),
     histInput(e, 'url', 'Scene link (optional)', { type: 'url', placeholder: 'https://' }),
     h('div', { class: 'hist-entry-images' },
-      histImage(e, 'badge', 'Badge (optional)', 'Shown in "Our awards". Make one in the Badges tab and download the PNG.'),
+      histImage(e, 'badge', 'Badge (optional)', 'Shown in "Our awards". Make one on the Badges screen and download the PNG.'),
       histImage(e, 'thumb', 'Scene thumbnail (optional)', 'Shown on the "Winning scenes" cards. A wide scene still works best.')),
     h('div', { class: 'hist-entry-foot' },
       h('button', { class: 'btn btn-sm btn-quiet btn-quiet-danger', type: 'button', onclick: () => {
@@ -1292,7 +1353,7 @@ function renderHistoryList() {
       state.histOpen.has(e.id) ? histForm(e) : null)))));
 }
 
-// Fields tab: what this page shows from the shared history.
+// History tab: what this page shows from the shared history.
 function historyControls() {
   const p = state.page;
   const hd = p.historyDisplay || (p.historyDisplay = { show: false, title: 'Our awards', showWinners: false, winnersTitle: 'Winning scenes', shows: [] });
@@ -1546,9 +1607,9 @@ function renderDashboard() {
     h('p', { class: 'dash-note' }, 'Votes are cast on each award show’s own ballot site, so vote counts aren’t available here.'));
 }
 
-// Opens a page on the Fields tab with one section open and in view (e.g. "Awards history").
+// Opens a page on the tab holding one section, with that section open and in view (e.g. "Awards history").
 async function openPageAt(slug, sectionTitle) {
-  state.tab = 'content';
+  state.tab = SECTIONS.find((sec) => sec.title === sectionTitle)?.tab || 'content';
   openSections.add(sectionTitle);
   await openPage(slug);
   if (state.loadedSlug !== slug) return; // stayed put (unsaved changes)
@@ -1677,6 +1738,7 @@ $('#new-page').addEventListener('click', openNewPage);
 $('#show-editor').addEventListener('click', () => setEditorHidden(false));
 $('#nav-dashboard').addEventListener('click', () => { if (state.view !== 'dashboard') showDashboard(); });
 $('#nav-history').addEventListener('click', () => { if (state.view !== 'history') showHistory(); });
+$('#nav-badges').addEventListener('click', () => { if (state.view !== 'badges') showBadges(); });
 $('#nav-users').addEventListener('click', () => { if (state.view !== 'users') showUsers(); });
 $('#nav-assets').addEventListener('click', () => { if (state.view !== 'assets') showAssets(); });
 $('#change-pw').addEventListener('click', changeOwnPassword);

@@ -66,7 +66,7 @@ Ready-to-use starting points (in `lib/templates.js`). Each is a complete page wi
 
 Deadlines in a template are set a few weeks from the day you use it (Last Call: 3 days), so the countdown shows right away. To add your own template, add an entry to `TEMPLATES` in `lib/templates.js` and restart.
 
-The builder opens on the **Dashboard**: totals (vote pages, awards open for voting, next deadline, awards history; the last two are clickable), a "Voting closes soon" list (deadlines within 7 days), a "Voting just closed" list (last 30 days) with **Add to awards history** (opens that page at Fields → Awards history) or a ✓ when its show is already in the history, and a table of every vote page, last saved first, with its status, awards, next deadline, badges and last save, plus Edit / Copy link / Open buttons. Click a row to open the page. With more than 4 pages you can search and filter Live / Drafts. The **Dashboard** link at the top of the sidebar brings you back to it. Vote counts aren't shown: votes are cast on each award show's own ballot site.
+The builder opens on the **Dashboard**: totals (vote pages, awards open for voting, next deadline, awards history; the last two are clickable), a "Voting closes soon" list (deadlines within 7 days), a "Voting just closed" list (last 30 days) with **Add to awards history** (opens that page at the History tab) or a ✓ when its show is already in the history, and a table of every vote page, last saved first, with its status, awards, next deadline, badges and last save, plus Edit / Copy link / Open buttons. Click a row to open the page. With more than 4 pages you can search and filter Live / Drafts. The **Dashboard** link at the top of the sidebar brings you back to it. Vote counts aren't shown: votes are cast on each award show's own ballot site.
 
 1. **+ New page** opens the template picker: start from a **Blank page** or one of the ready-made templates below (each card shows a live preview). Either way you get a draft.
 2. Fill in the sections. The preview on the right updates as you type (Desktop / Phone). Click **‹ Hide** (top right of the settings) for a bigger preview, and **› Show settings** to bring them back; a red dot on it means unsaved changes.
@@ -97,7 +97,7 @@ The settings are split into two tabs.
 
 One list of past and recent results, entered once. Each entry: year, award show, category, scene or title, **Won** or **Nominated**, an optional scene link, an optional **badge** (shown in "Our awards") and an optional **scene thumbnail** (shown on "Winning scenes" cards; without one the card shows the badge). Entries are listed by year, one line each (picture, category, title, show, Won/Nominated); click a line to edit it and **Done** to fold it back. Search, filter by award show and by Wins / Nominations. An entry missing both a category and a title is flagged, since it can't be saved. Saved to `data/history.json` (back it up with `data/pages/`).
 
-On a page (Fields tab → **Awards history**) turn on:
+On a page (**History** tab, after Badges) turn on:
 - **Winning scenes**: a card for each win with its image; the card opens the scene link.
 - **Our awards**: every win and nomination by year, newest first, with All / Wins / Nominations filters.
 - Optionally limit both to certain award shows. These sections stay on the page after voting closes.
@@ -109,9 +109,9 @@ On a page (Fields tab → **Awards history**) turn on:
 
 A current nomination can be marked **Won this award** (Fields tab → Nominations) to show a "Winner" tag on it.
 
-**Badges tab**
+**Badges** (sidebar, below Vote pages)
 
-Make one-off award badges like the ones studios post when they're nominated: laurels, a medal (or your own emblem) and the nomination.
+Make one-off award badges like the ones studios post when they're nominated: laurels, a medal (or your own emblem) and the nomination. Badges belong to a vote page: pick the page in **Badges for** at the top (it opens on the page you last had open). Save and the preview work as in the page editor.
 
 - **+ New badge** starts from the page's first award (year, name and first nomination category).
 - **Center**: a medal with the year, a logo (upload the show's white wordmark, for example) or text, and two lines such as AWARD / NOMINEE, or **My own emblem** to put any image inside the laurels.
@@ -124,7 +124,7 @@ Make one-off award badges like the ones studios post when they're nominated: lau
 - **Download PNG**: a transparent 2400px-wide PNG.
 - Each section's header shows its current setting (Medal or Emblem, the finish, the medal shape, Laurels on/off, how many text lines), so you can see the badge's setup with the sections closed.
 - **Show on the vote page**: the badge appears on the vote page after you save. Badges sit on one line that slides sideways: swipe on phones, or use the arrows that appear on desktop when they don't all fit.
-- **Where badges show on the vote page** (one setting for the whole page, at the top of the Badges tab):
+- **Where badges show on the vote page** (one setting for the whole page, at the top of the Badges screen):
   - **Top**: a row inside the top section, under the headline and award logo.
   - **Nominations**: on the right side of a nomination in the award's "Our nominations" box. Each badge has a **Show it next to** checklist: tick one or more nominations (or **Select all**) and the badge appears in each of those rows; with none ticked it isn't shown. Badges stay with their nomination if you reorder awards or nominations. In the row the badge is shown without its nomination text (the category is already written there); downloads and the Top/Footer rows use the full badge.
   - **Footer**: a row at the bottom of the page.
