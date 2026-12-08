@@ -2,6 +2,7 @@
 // Renders a saved page into the public vote page HTML (one self-contained document).
 // A page has one or more awards. With 2+ awards the top of the page shows a picker,
 // and the awards are shown one at a time (tabs) or one below the other (stacked).
+const crypto = require('node:crypto');
 const { deadlineInstant, designOf, fontsUrl, pageName, FONTS } = require('./page');
 
 const SIZE = { s: 0.85, m: 1, l: 1.18 };
@@ -222,7 +223,11 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const keys = awardKeys(awards);
   const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`];
   const title = page.meta.pageTitle || pageName(page);
-  const shareUrl = s.url || publicUrl;
+  // X keeps the first card it reads for a link for days. When the vote page itself is shared, the
+  // link carries a short code of the card (title, text, picture), so a changed card is a new link
+  // that X reads afresh. The code changes nothing on the page.
+  const cardCode = crypto.createHash('sha1').update(JSON.stringify([s.cardTitle, s.cardText, s.title, s.blurb, cardImage])).digest('hex').slice(0, 6);
+  const shareUrl = s.url || (publicUrl && !preview ? `${publicUrl}?c=${cardCode}` : publicUrl);
   // X post: the post text, then "View our nominations here" (editable), then the link (X adds it last).
   const postText = [s.text, s.linkText || 'View our nominations here'].filter(Boolean).join('\n\n');
   const xHref = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(postText) + (shareUrl ? '&url=' + encodeURIComponent(shareUrl) : '');

@@ -30,3 +30,15 @@ test('without a picture the card is the small kind, and previews have no card ta
   assert.equal(tag(html, 'property', 'og:image'), undefined);
   assert.equal(tag(renderPage(page, { preview: true }), 'name', 'twitter:card'), undefined);
 });
+
+test('a changed card gives the shared vote link a new code, so X reads it again', () => {
+  const page = validate({ ...defaults('my-page'), published: true });
+  const base = 'https://awards.example.com/vote/my-page';
+  const link = (html) => decodeURIComponent(/&amp;url=([^"&]*)/.exec(html)[1]);
+  const first = link(renderPage(page, { publicUrl: base, cardImage: 'https://cdn.example.com/a.jpg' }));
+  assert.match(first, /^https:\/\/awards\.example\.com\/vote\/my-page\?c=[0-9a-f]{6}$/);
+  assert.equal(link(renderPage(page, { publicUrl: base, cardImage: 'https://cdn.example.com/a.jpg' })), first);
+  assert.notEqual(link(renderPage(page, { publicUrl: base, cardImage: 'https://cdn.example.com/b.jpg' })), first);
+  page.share.url = 'https://other.example.com/';
+  assert.equal(link(renderPage(page, { publicUrl: base })), 'https://other.example.com/'); // a chosen link is left alone
+});
