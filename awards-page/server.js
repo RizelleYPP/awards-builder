@@ -392,7 +392,14 @@ async function apiRoute(req, res, p, m, me, body) {
     } else {
       page = defaults(slug);
     }
-    return json(res, 201, { page: await store.save(page, null, me.id) });
+    // Admins can make the new page (usually a copy) for another account: that account owns it.
+    let owner = me.id;
+    if (body.forUser !== undefined && body.forUser !== me.id) {
+      if (!isAdmin) return adminOnly();
+      owner = String(body.forUser || '');
+      if (owner !== 'owner' && !(await users.list()).some((u) => u.id === owner)) return json(res, 400, { error: 'That account no longer exists.' });
+    }
+    return json(res, 201, { page: await store.save(page, null, owner) });
   }
 
   if (p === '/preview' && m === 'POST') {
@@ -404,19 +411,6 @@ async function apiRoute(req, res, p, m, me, body) {
     previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed }), exp: Date.now() + 10 * 60 * 1000 });
     if (previews.size > 200) previews.delete(previews.keys().next().value);
     return json(res, 200, { url: `/admin/preview/${id}` });
-  }
-
-  // Admins give a page to an account ('' = admins only). Only the owner changes; the page itself is untouched.
-  const own = /^\/pages\/([^/]+)\/owner$/.exec(p);
-  if (own && m === 'PUT') {
-    if (!isAdmin) return adminOnly();
-    const slug = decodeURIComponent(own[1]);
-    const existing = await store.get(slug);
-    if (!existing) return json(res, 404, { error: 'Page not found.' });
-    const to = String(body?.owner || '');
-    if (to && to !== 'owner' && !(await users.list()).some((u) => u.id === to)) return json(res, 400, { error: 'That account no longer exists.' });
-    await store.setOwner(slug, to);
-    return json(res, 200, { ok: true, owner: to });
   }
 
   const one = /^\/pages\/([^/]+)$/.exec(p);

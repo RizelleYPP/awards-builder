@@ -532,6 +532,8 @@ function renderEditor() {
         h('span', { class: 'dirty-note', id: 'dirty-note' }),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: duplicate }, 'Duplicate'),
+        isAdmin() ? h('button', { class: 'btn btn-sm btn-quiet', type: 'button', title: 'Copy this page to another user',
+          onclick: () => copyToUser({ ...(state.pages.find((x) => x.slug === state.loadedSlug) || {}), slug: state.loadedSlug, name: pageTitleOf(state.page) }) }, 'Copy to user') : null,
         isAdmin() ? h('button', { class: 'btn btn-sm btn-quiet btn-quiet-danger', type: 'button', onclick: remove, title: 'Delete this page' }, 'Delete') : null),
       state.view === 'badges' ? h('label', { class: 'badge-page-pick' }, h('span', {}, 'Badges for'),
         h('select', { onchange: (e) => { const slug = e.target.value; e.target.value = state.loadedSlug; openPage(slug, { view: 'badges' }); } },
@@ -1479,24 +1481,38 @@ function relTime(iso) {
 }
 const fmtDateTime = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-// Admins only: who a page belongs to. Users see only their own pages; "Admins only" hides it from every User.
-function ownerPicker(p) {
-  const owners = state.owners || [];
-  const known = !p.owner || owners.some((o) => o.id === p.owner);
-  return h('label', { class: 'cell-sub owner-pick' }, 'Owner ',
-    h('select', { 'aria-label': `Owner of ${p.name}`, onchange: async (e) => {
-      const sel = e.target, to = sel.value;
-      sel.disabled = true;
-      try {
-        await api('PUT', '/pages/' + encodeURIComponent(p.slug) + '/owner', { owner: to });
-        p.owner = to; p.ownerName = (owners.find((o) => o.id === to) || {}).name || '';
-        toast(to ? `${p.name} now belongs to ${p.ownerName}` : `${p.name} is now admins only`);
-      } catch (err) { sel.value = p.owner || ''; toast(err.message, true); }
-      sel.disabled = false;
-    } },
-      h('option', { value: '', selected: !p.owner }, 'Admins only'),
-      owners.map((o) => h('option', { value: o.id, selected: p.owner === o.id }, o.name)),
-      known ? null : h('option', { value: p.owner, selected: true }, 'Deleted account')));
+// Admins only: copy a page to another account as a draft they own. The original stays as it is.
+function copyToUser(p) {
+  if (state.view !== 'dashboard' && state.dirty) { toast('Save your changes first, then copy.', true); return; }
+  const owners = (state.owners || []).filter((o) => o.id !== p.owner);
+  if (!owners.length) { toast('Add a User first, then copy pages to them.', true); return; }
+  const sel = h('select', { id: 'copy-to', required: true }, owners.map((o) => h('option', { value: o.id }, o.name)));
+  const err = h('p', { class: 'dlg-error', role: 'alert', hidden: true });
+  const go = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Copy page');
+  const form = h('form', { class: 'dlg-form' },
+    h('h2', {}, 'Copy to a user'),
+    h('p', { class: 'sec-help' }, `Makes a draft copy of "${p.name}" that belongs to the person you choose. It shows up in their vote pages; this page doesn't change.`),
+    h('label', { class: 'field', for: 'copy-to' }, h('span', {}, 'Copy to'), sel),
+    err,
+    h('div', { class: 'dlg-actions' },
+      h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => dlg.close() }, 'Cancel'), go));
+  const dlg = h('dialog', { class: 'dlg' }, form);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const to = owners.find((o) => o.id === sel.value);
+    go.disabled = true; err.hidden = true;
+    try {
+      const { page } = await api('POST', '/pages', { copyFrom: p.slug, slug: `${p.slug}-${to.name}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-'), forUser: to.id });
+      dlg.close();
+      await loadList();
+      if (state.view === 'dashboard') renderDashboard();
+      toast(`Copied to ${to.name} as a draft: /vote/${page.slug}`);
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; go.disabled = false; }
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  sel.focus();
 }
 
 function renderDashboard() {
@@ -1616,9 +1632,9 @@ function renderDashboard() {
     .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))); // last saved first
   const rows = shown.map((p) => {
     const nd = nextDeadlineOf(p);
-    return h('tr', { class: 'is-link', onclick: (e) => { if (!e.target.closest('button, a, select, label')) openPage(p.slug); } },
+    return h('tr', { class: 'is-link', onclick: (e) => { if (!e.target.closest('button, a')) openPage(p.slug); } },
       h('td', {}, h('button', { class: 'linkish', type: 'button', onclick: () => openPage(p.slug) }, p.name), h('div', { class: 'cell-sub' }, `/vote/${p.slug}`),
-        isAdmin() ? ownerPicker(p) : null),
+        isAdmin() ? h('div', { class: 'cell-sub' }, `Owner: ${p.ownerName || (p.owner ? 'Deleted account' : 'Admins only')}`) : null),
       h('td', {}, h('span', { class: 'pill' + (p.published ? ' live' : '') }, p.published ? 'Live' : 'Draft')),
       h('td', { class: 'num' }, String(p.awardCount),
         ((n) => h('div', { class: 'cell-sub' }, `${n} nomination${n === 1 ? '' : 's'}`))((p.awards || []).reduce((n, a) => n + (a.nominations || 0), 0))),
@@ -1628,6 +1644,7 @@ function renderDashboard() {
       h('td', {}, h('div', { class: 'actions' },
         h('button', { class: 'btn btn-sm', type: 'button', onclick: () => openPage(p.slug) }, 'Edit'),
         h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: () => copyText(link(p)), title: link(p) }, 'Copy link'),
+        isAdmin() ? h('button', { class: 'btn btn-sm btn-quiet', type: 'button', onclick: () => copyToUser(p), title: 'Copy this page to another user' }, 'Copy to user') : null,
         p.published ? h('a', { class: 'btn btn-sm btn-quiet', href: link(p), target: '_blank', rel: 'noopener' }, 'Open')
           : h('span', { class: 'btn btn-sm btn-quiet is-placeholder', 'aria-hidden': 'true' }, 'Open'))));
   });

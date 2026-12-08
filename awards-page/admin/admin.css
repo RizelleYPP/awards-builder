@@ -283,6 +283,7 @@ details.sec[open]>summary::after{content:"–"}
 
 /* Dashboard (builder home) */
 .dashboard{grid-column:2 / -1;min-height:0;overflow:auto;padding:28px clamp(16px,3vw,40px) 48px;display:flex;flex-direction:column;gap:20px}
+.dashboard>*{flex-shrink:0} /* scroll instead of squashing the banner when the dashboard is taller than the window */
 .dash-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .dash-head h1{margin:0;font-family:var(--font-display);font-weight:400;font-size:34px;letter-spacing:.03em;text-transform:uppercase}
 .dash-head p{margin:4px 0 0;color:var(--muted)}
@@ -885,9 +886,6 @@ details.sec,.award-group{min-width:0}
 .item-head strong{min-width:0}
 .ed-title h2{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere;line-height:1.25}
 
-/* Admins: page owner picker on the dashboard */
-.owner-pick{display:flex;align-items:center;gap:6px;margin-top:4px}
-.owner-pick select{width:auto;max-width:180px;min-height:0;padding:2px 24px 2px 8px;font-size:12px;font-weight:600}
 
 /* Admins: sidebar page list grouped by owner */
 .page-list .pl-group{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 4px;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);overflow:hidden;white-space:nowrap}

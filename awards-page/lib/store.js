@@ -56,19 +56,10 @@ async function save(input, oldSlug, owner) {
   return page;
 }
 
-// Gives a page to another account ('' = admins only) without changing anything else on it.
-async function setOwner(slug, owner) {
-  const page = await get(slug);
-  if (!page) return null;
-  page.owner = String(owner || '');
-  await records.save('pages', page, slug);
-  return page;
-}
-
 async function remove(slug) {
   if (!await exists(slug)) return false;
   await records.remove('pages', slug);
   return true;
 }
 
-module.exports = { all, list, get, exists, save, setOwner, remove };
+module.exports = { all, list, get, exists, save, remove };
