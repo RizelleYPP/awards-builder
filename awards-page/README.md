@@ -3,10 +3,10 @@
 Build award fan-vote pages from a form, see them live as you edit, and publish each one at a single public link:
 
 ```
-https://<your-server>/vote/<link-name>
+https://awards.paysite.com/vote/<link-name>
 ```
 
-That link is the only public part of the site. Paste it into your apps, or embed it in an iframe. Everything else (`/admin`) needs a login: the owner login from `.env`, or an account made on the **Users** screen.
+The live builder is at https://awards.paysite.com/admin (a push to `main` deploys it). That link is the only public part of the site. Paste it into your apps, or embed it in an iframe. Everything else (`/admin`) needs a login: the owner login from `.env`, or an account made on the **Users** screen.
 
 - Node.js 20 or newer
 - Production uses MariaDB/MySQL for builder records and S3-compatible object storage for library images. Local development can use the JSON and image files in `data/`.
@@ -40,7 +40,7 @@ Admins add more people on the **Users** screen (sidebar):
 | **Admin** | Everything, plus deleting vote pages and managing users |
 | **User** | Make and edit their own vote pages, badges and the awards history, and publish. Can't delete pages or open the Users screen |
 
-**Each User has their own vote pages.** A new User starts with none. Users see and edit only the pages they made (their dashboard, page list and Badges screen show just those). Admins see every page, with its owner's name on the dashboard. To give a User a page, an admin uses **Copy to user** (on the dashboard row, or next to **Duplicate** in the editor): it makes a draft copy that belongs to the chosen account, with the link name `<page>-<username>`, and leaves the original as it is. Only admins can copy pages to other people. Pages made before page owners existed, and the example page, have no owner ("Admins only"), so only admins see them. If an account is deleted, its pages stay and only admins see them (owner shows "Deleted account"). The awards history and the image library are still shared by everyone.
+**Each User has their own vote pages.** A new User starts with none. Users see and edit only the pages they made (their dashboard, page list and Badges screen show just those). Admins see every page, with its owner's name on the dashboard. To give a User a page, an admin uses **Copy to user** (on the dashboard row, or next to **Duplicate** in the editor): it makes a draft copy that belongs to the chosen account, with the link name `<page>-<username>` (tidied to lowercase letters, numbers and dashes; `-2`, `-3`… is added if it's taken), and leaves the original as it is. Only admins can copy pages to other people. Pages made before page owners existed, and the example page, have no owner ("Admins only"), so only admins see them. If an account is deleted, its pages stay and only admins see them (owner shows "Deleted account"). The awards history and the image library are still shared by everyone.
 
 - **Add an account**: username, optional name, password (**Generate** makes a strong one) and level. Afterwards a panel shows the login details once, with **Copy login details** (builder link, username and password, ready to paste into a private message). The same panel appears after **Reset password**.
 - Each account: change its level, **Reset password**, **Turn off** (logs them out and blocks logging in until turned back on) or **Delete**. Changes apply right away, even to someone already logged in.
@@ -106,7 +106,7 @@ The settings are split into two tabs.
 
 **Awards history** (sidebar, shared by every page)
 
-One list of past and recent results, entered once. Each entry: year, award show, category, scene or title, **Won** or **Nominated**, an optional scene link, an optional **badge** (shown in "Our awards") and an optional **scene thumbnail** (shown on "Winning scenes" cards; without one the card shows the badge). Entries are listed by year, one line each (picture, category, title, show, Won/Nominated); click a line to edit it and **Done** to fold it back. Search, filter by award show and by Wins / Nominations. An entry missing both a category and a title is flagged, since it can't be saved. Saved to `data/history.json` (back it up with `data/pages/`).
+One list of past and recent results, entered once. Each entry: year, award show, category, scene or title, **Won** or **Nominated**, an optional scene link, an optional **badge** (shown in "Our awards") and an optional **scene thumbnail** (shown on "Winning scenes" cards; without one the card shows the badge). Entries are listed by year, one line each (picture, category, title, show, Won/Nominated); click a line to edit it and **Done** to fold it back. Search, filter by award show and by Wins / Nominations. An entry missing both a category and a title is flagged, since it can't be saved. Saved to `data/history.json` locally, or the database when hosted. The history is one list everyone shares: if someone else saved it after you opened it, your save is refused with a message to reload, instead of wiping their changes (copy anything you added first).
 
 On a page (**History** tab, after Badges) turn on:
 - **Winning scenes**: a card for each win with its image; the card opens the scene link.
@@ -114,7 +114,7 @@ On a page (**History** tab, after Badges) turn on:
 - Optionally limit both to certain award shows. These sections stay on the page after voting closes.
 - **Hide this page's nominations in Our awards while voting is open** (on by default): while an award is still on the page, its own nominations are left out of Our awards and Winning scenes, since they're already in the award's box. They show up there once its voting closes.
 
-**When voting closes** (same section): by default, once an award's deadline passes everything about voting for it is removed (its nominations, countdown, steps, vote buttons and picker button). When every award on the page has closed, the page shows only a "Voting has closed" title and message (editable), Winning scenes and Our awards; the share strip and nominee badges go too. Pages already open switch over by themselves a moment after the countdown ends. Choose **Keep the page** to leave it as it was, with "Voting closed" buttons. **Preview after voting closes** shows the closed version in the builder only.
+**When voting closes** (same section): by default, once an award's deadline passes everything about voting for it is removed (its nominations, countdown, steps, vote buttons and picker button). When every award on the page has closed, the page shows only a "Voting has closed" title and message (editable), Winning scenes and Our awards; the share strip and nominee badges go too. Pages already open switch over by themselves a moment after the countdown ends. Choose **Keep the page** to leave it as it was, with "Voting closed" buttons. **Preview after voting closes** shows the closed version in the builder only, for that page (it turns off when you open another page). If a visitor's clock runs ahead of the server's, the page waits a little longer between reloads and stops after two minutes, so it never keeps reloading.
 
 **Add this page's nominations to Awards history** (same section) copies the page's nominations into the shared history: year, award (full name), category, nominee, Won/Nominated from "Won this award", the scene link from the note and the badge assigned to that nomination. They show at the top as the newest year. Running it again updates those entries instead of duplicating them (it never replaces a badge the history already has, or any scene thumbnail).
 
@@ -144,6 +144,10 @@ Badges are drawn in the browser; the picture used on the vote page is saved with
 
 To offer more fonts, add them to `FONTS` (and `BODY_FONTS` for body text) in `lib/page.js`.
 
+**Saving:** **Save** (or `Cmd+S` / `Ctrl+S`) runs one save at a time. Anything typed while a save is running is kept and the page stays marked unsaved. **Duplicate** makes a draft named `<page>-copy` (then `-copy-2`…); link names are at most 64 characters, so long names are shortened to fit the number. If two people save the *same vote page* at once, the last save wins.
+
+**Sharing on X:** the vote page's **Share on X** and **Copy page link** buttons (also in the builder's preview) share the vote link with a short card code, like `/vote/my-page?c=4f2a9b`. The code changes whenever the share card's title, text or picture changes. X keeps a link's card for days, so a new code makes it read the page again and show the current card. The code changes nothing on the page. A link typed into **Link to share** is shared exactly as written. X can only read published pages on the live site, never a local or draft link.
+
 Saved changes (including publishing and unpublishing) show at the public link right away: browsers always check with the server instead of keeping an old copy.
 
 Draft or deleted pages show a "page not available" message at their link. Changing a page's link name changes its public link, so apps using the old link stop working.
@@ -165,10 +169,18 @@ Images are PNG, JPG, WebP, GIF or SVG, up to 2 MB each, checked by their content
 
 ```
 server.js          HTTP server and routes
-lib/env.js         reads .env
+lib/env.js         reads .env and the hosted environment variables
+lib/records.js     storage: the database when AWARDS_DB_NAME is set, otherwise data/; one write at a time
+lib/objects.js     image files: the object bucket when hosted, otherwise data/assets/
 lib/page.js        page fields, defaults, validation, deadline time zones
-lib/store.js       saves pages as data/pages/<link-name>.json
-lib/render.js      turns a page into the public vote page HTML
+lib/store.js       vote pages: save, rename, owner
+lib/history.js     shared awards history (with a version, so stale saves are refused)
+lib/render.js      turns a page into the public vote page HTML, with its share card tags
+lib/imageSlots.js  which page fields hold images
+lib/sessions.js    login sessions (Remember me)
+lib/captcha.js     hCaptcha check on the hosted login
+lib/linkPreview.js reads other sites safely for Get text (public addresses only)
+lib/siteStyle.js   reads a site's colors, fonts and logo for Match a site's look
 lib/seed.js        example page on first start
 lib/templates.js   ready-made templates for "+ New page"
 lib/assets.js      asset library: uploads, folders, where each image is used
@@ -179,6 +191,8 @@ data/pages/        your pages (back this folder up)
 data/history.json  shared awards history
 data/assets/       asset library (images + index.json)
 data/users.json    builder accounts (password hashes only)
+sql/schema.sql     database tables for the hosted site
+test/              automatic checks: run `npm test` before pushing
 ```
 
 ## Deploying
@@ -205,4 +219,5 @@ Put it behind https and set `COOKIE_SECURE=true` and `BASE_URL`.
 | `GET /media/<id>.<ext>` | Public (library images) |
 | `GET /admin`, `/admin/login` | Builder and login |
 | `/admin/api/*` | Builder API (login required) |
+| `GET /admin/preview/<id>` | The builder's live preview (lasts 10 minutes) |
 | `GET /healthz` | Health check, returns `ok` |

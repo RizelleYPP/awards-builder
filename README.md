@@ -16,7 +16,7 @@ Rizelle, you can use Claude to set this up. You’ll get your own builder where 
 
 Open the **same folder** in Claude and say **“Start my local awards builder again and open the login page. Keep my saved work.”** When you’re done, say **“Stop the local builder.”** You can also stop it with **Ctrl+C** in the terminal that is running it.
 
-Pages and uploads stay in `awards-page/data/` when you stop the app. Keep that folder and `awards-page/.env` when moving the project to another computer. **Publish** in your local builder creates a local preview link. To publish a link for voters, use the [live builder](https://awards.paysite.com/admin). A code merge to `main` deploys the software, but local drafts and uploads stay on your computer.
+Pages and uploads stay in `awards-page/data/` when you stop the app. Keep that folder and `awards-page/.env` when moving the project to another computer. **Publish** in your local builder creates a local preview link. X and other apps can't read local links, so share cards only show for pages published in the [live builder](https://awards.paysite.com/admin). To publish a link for voters, use the live builder. A code merge to `main` deploys the software, but local drafts and uploads stay on your computer.
 
 ## Setup details for Claude
 
@@ -35,5 +35,7 @@ COOKIE_SECURE=false
 - **Start and verify.** Run `npm run local`. This starts the builder on this computer using the local username and password. Leave it running, check that `http://127.0.0.1:3000/healthz` returns `ok`, and open **http://127.0.0.1:3000/admin**. Local mode needs no hCaptcha account, database, cloud bucket, or hostname setup.
 - **If port 3000 is busy**, check whether this builder is already running. Otherwise select a free port, update both `PORT` and `BASE_URL`, and give Rizelle the matching link.
 - **If the login page shows hCaptcha**, stop the old process and restart with `npm run local` from the updated project. The password is the `password=` entry in the local file.
+- **After pulling new code**, restart the builder: server files (`server.js`, `lib/`) load only at start. Builder files in `admin/` load fresh on each page reload.
+- **Before pushing a change**, run `npm test` in `awards-page/` and try it on the local builder. A push to `main` deploys the live site, so only push when Rizelle says so.
 
 For help using the page editor, badges, or asset library, see the [builder feature guide](awards-page/README.md).
