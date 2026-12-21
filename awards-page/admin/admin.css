@@ -390,7 +390,9 @@ details.sec[open]>summary::after{content:"–"}
 }
 /* Smaller screens: stack panes */
 @media (max-width:900px){
-  .app{grid-template-columns:220px 1fr;grid-template-rows:auto auto}
+  /* minmax(0,…): wide content scrolls inside its own box instead of widening the page.
+     1fr row: a sidebar taller than the content stretches the content row, not the header. */
+  .app,body.editor-hidden .app{grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr}
   .preview{grid-column:1/-1;border-top:1px solid var(--line)}
   .preview-stage iframe{height:720px}
   .badge-preview{min-height:560px}
@@ -400,8 +402,7 @@ details.sec[open]>summary::after{content:"–"}
   .editor{overflow:visible}
 }
 @media (max-width:700px){
-  .app{grid-template-columns:1fr}
-  body.editor-hidden .app{grid-template-columns:1fr}
+  .app,body.editor-hidden .app{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
   .sidebar{border-right:0;border-bottom:1px solid var(--line)}
   .page-list{max-height:220px}
   /* Phones: the sidebar becomes one row of tabs; the page list opens under it */
@@ -661,7 +662,7 @@ details.sec>summary:hover{background:transparent;color:var(--accent-text)}
   .app>.preview{grid-column:1 / -1;grid-row:3}
 }
 @media (max-width:700px){
-  .app>.sidebar,.app>.page-header,.app>.editor,.app>.preview,.app>.dashboard{grid-column:1;grid-row:auto}
+  .app>.sidebar,.app>.page-header,.app>.editor,.app>.preview,body.editor-hidden .app>.preview,.app>.dashboard{grid-column:1;grid-row:auto}
   .side-brand{padding:14px 8px 12px}
   .side-label{display:none}
   .side-foot{display:flex;align-items:center;flex-wrap:wrap}
@@ -901,6 +902,7 @@ details.sec,.award-group{min-width:0}
 .site-style-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
 .site-style-note{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--raised);font-size:13px}
 .site-style-note ul{margin:0;padding-left:18px;display:grid;gap:4px;color:var(--muted)}
+.site-style-undo{justify-self:start}
 .site-style-swatches{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
 .site-style-swatches span{display:inline-flex;align-items:center;gap:6px}
 .site-style-swatches i{width:14px;height:14px;border-radius:4px;border:1px solid var(--line-strong);display:inline-block}

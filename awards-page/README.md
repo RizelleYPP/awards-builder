@@ -48,11 +48,11 @@ Admins add more people on the **Users** screen (sidebar):
 
 **Simple and Advanced mode**
 
-- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip.
+- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts and logo), which sits right after Link & status.
 - **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
 - Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
 - Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
-- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were.
+- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were. The one exception is what **Match a site's look** changed: only the parts that were ticked (colors, fonts, logo) are saved.
 - Everyone except the owner can **Change password** from the top bar (needs their current password).
 - Passwords are stored only as scrypt hashes in `data/users.json`; at least 10 characters.
 
@@ -96,7 +96,7 @@ The settings are split into two tabs.
 
 **Design tab**
 
-- **Match a site's look**: paste a site's address and click **Match look**. The builder's server reads that page and its main stylesheets (public `http`/`https` sites only, normal ports, a few seconds' limit) and fills in, for each box ticked: **Colors (page and awards)** (background, cards, text, secondary text, and an accent that stands out from the background; the accent also replaces every award's color, so a template's own colors don't stay behind), **Fonts** (the site's heading and body fonts if they're in the font list, otherwise the closest one; and ALL CAPS headings if the site uses them), **Logo in the header** (saved to Assets › Logos, header turned on, logo linked to the site). Like a browser, the site's own CSS wins over a framework loaded before it (Bootstrap's default blue is ignored in favour of the site's most-used colour), and dark-mode and print styles are skipped. It never copies the site's CSS, so the layout stays the same. A note lists what changed; nothing is saved until you click Save. Results are a best guess: sites that block automatic reading or build their look with JavaScript may give little. Advanced mode only.
+- **Match a site's look**: paste a site's address and click **Match look**. The builder's server reads that page and its main stylesheets (public `http`/`https` sites only, normal ports, a few seconds' limit) and fills in, for each box ticked: **Colors (page and awards)** (background, cards, text, secondary text, and an accent that stands out from the background; the accent also replaces every award's color, so a template's own colors don't stay behind), **Fonts** (the site's heading and body fonts if they're in the font list, otherwise the closest one; and ALL CAPS headings if the site uses them), **Logo in the header** (saved to Assets › Logos, header turned on, logo linked to the site). Like a browser, the site's own CSS wins over a framework loaded before it (Bootstrap's default blue is ignored in favour of the site's most-used colour), and dark-mode and print styles are skipped. It never copies the site's CSS, so the layout stays the same. A note lists what changed; nothing is saved until you click Save. Results are a best guess: sites that block automatic reading or build their look with JavaScript may give little. **Undo match** puts back the look from before matching, until you open another page. In Simple mode this section is on the Fields tab.
 - **Layout & alignment**: text left or centered; award logo on the right, left, centered above the text, or hidden; page width (narrow / normal / wide); spacing between sections (compact / normal / roomy)
 - **Fonts**: heading font (18 Google Fonts), all caps or as typed, heading size (small / medium / large), body font (10 Google Fonts)
 - **With 2 or more awards**: *One at a time* (visitors pick an award with its button at the top) or *All on the page* (awards one below the other; the buttons jump to each). Direct links like `/vote/<link-name>#<award-short-name>` open a page with that award selected.

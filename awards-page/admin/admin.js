@@ -46,6 +46,7 @@ const state = {
   users: [],          // Users screen
   creds: null,        // login details just set on the Users screen, shown once so they can be copied
   minPassword: 10,
+  look: new Set(), // what "Match a site's look" changed since the last save: colors, fonts, logo
   previewClosed: false, // preview shows the page as it will look after voting closes
   hist: [],           // shared awards history entries (Awards history screen)
   histDirty: false,
@@ -310,8 +311,34 @@ async function getShareText(btn, url) {
   finally { btn.disabled = false; btn.textContent = label; }
 }
 
-// Design tab: "Match a site's look". The server reads the site; this fills the Design settings to check before saving.
-const siteMatch = { url: '', colors: true, fonts: true, logo: true, note: null };
+// "Match a site's look" (Design tab; in Simple mode it's on the Fields tab). The server reads the site;
+// this fills the design settings to check before saving. `before` is the look to go back to with Undo.
+const siteMatch = { url: '', colors: true, fonts: true, logo: true, note: null, before: null };
+const LOOK_FONTS = ['headingFont', 'bodyFont', 'headingCase'];
+const awardColorsOf = (p) => p.awards.map((a) => ({ id: a.id, color: a.color, ink: a.ink }));
+// Called right before a match changes `part` ('colors', 'fonts' or 'logo'): remembers how it was, for Undo, and
+// notes the change, which tells the server what a Simple mode save may change.
+function beforeLook(part) {
+  const p = state.page, b = (siteMatch.before ||= {});
+  if (part === 'colors') b.colors ||= { theme: { ...p.theme }, awards: awardColorsOf(p) };
+  if (part === 'fonts') b.fonts ||= Object.fromEntries(LOOK_FONTS.map((k) => [k, p.design[k]]));
+  if (part === 'logo') b.logo ||= { ...p.header };
+  state.look.add(part);
+}
+function undoSiteLook() {
+  const p = state.page, old = siteMatch.before;
+  if (!old) return;
+  for (const part of Object.keys(old)) state.look.add(part); // so undoing a match that was already saved can be saved too
+  if (old.logo) Object.assign(p.header, old.logo);
+  if (old.fonts) Object.assign(p.design, old.fonts);
+  if (old.colors) {
+    Object.assign(p.theme, old.colors.theme);
+    p.awards.forEach((a) => { const was = old.colors.awards.find((x) => x.id && x.id === a.id); if (was) { a.color = was.color; a.ink = was.ink; } });
+  }
+  siteMatch.note = null; siteMatch.before = null;
+  onChange('theme.background', p.theme.background, { rerender: true });
+  toast('Back to the look from before matching. Save to keep it.');
+}
 function siteStyleControls() {
   const input = h('input', { id: 'site-style-url', type: 'url', placeholder: 'https://', value: siteMatch.url, oninput: (e) => { siteMatch.url = e.target.value; } });
   const btn = h('button', { class: 'btn btn-sm', type: 'button', onclick: () => matchSiteLook(btn) }, 'Match look');
@@ -325,7 +352,8 @@ function siteStyleControls() {
     n ? h('div', { class: 'site-style-note', role: 'status' },
       h('strong', {}, `Matched ${n.site}`),
       n.swatches.length ? h('div', { class: 'site-style-swatches' }, n.swatches.map(([c, t]) => h('span', { title: `${t} ${c}` }, h('i', { style: `background:${c}` }), t))) : null,
-      h('ul', {}, n.lines.map((l) => h('li', {}, l)))) : null,
+      h('ul', {}, n.lines.map((l) => h('li', {}, l))),
+      siteMatch.before ? h('button', { class: 'btn btn-sm site-style-undo', type: 'button', onclick: undoSiteLook }, 'Undo match') : null) : null,
   ];
 }
 async function matchSiteLook(btn) {
@@ -334,10 +362,13 @@ async function matchSiteLook(btn) {
   if (!siteMatch.colors && !siteMatch.fonts && !siteMatch.logo) { toast('Tick at least one thing to match.', true); return; }
   btn.disabled = true; btn.textContent = 'Reading the site…';
   try {
+    const slug = state.loadedSlug;
     const { style: st } = await api('POST', '/site-style', { url });
+    if (!state.page || state.loadedSlug !== slug) return; // another page was opened while the site was being read
     const p = state.page, lines = [], swatches = [];
     const t = st.theme;
     if (siteMatch.colors) {
+      beforeLook('colors');
       for (const k of ['background', 'surface', 'text', 'muted']) p.theme[k] = t[k];
       if (t.accent) { p.theme.accent = t.accent; p.theme.accentInk = t.accentInk; }
       swatches.push([t.background, 'Background'], [t.surface, 'Cards'], [t.text, 'Text']);
@@ -349,6 +380,7 @@ async function matchSiteLook(btn) {
       } else lines.push('Page colors updated. No clear accent color was found, so the accent and award colors stayed as they were.');
     }
     if (siteMatch.fonts) {
+      beforeLook('fonts');
       const f = st.fonts, say = (role, m) => {
         if (!m) return `${role}: the site doesn't name a font, so it stayed as it was.`;
         if (!m.use) return `${role}: the site uses ${m.found}, which isn't in the font list, so it stayed as it was.`;
@@ -362,6 +394,7 @@ async function matchSiteLook(btn) {
     }
     if (siteMatch.logo) {
       if (st.logo) {
+        beforeLook('logo');
         p.header.logo = st.logo; p.header.show = true;
         if (!p.header.logoLink) p.header.logoLink = st.url;
         openSections.add('Header');
@@ -678,6 +711,8 @@ function renderSections() {
   const p = state.page;
   state.awardIdx = Math.min(Math.max(0, state.awardIdx), p.awards.length - 1);
   const secs = SECTIONS.filter((sec) => sec.tab === state.tab);
+  // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status.
+  if (isSimple()) secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
   const out = [];
   let group = null;
   for (const sec of secs) {
@@ -1215,6 +1250,8 @@ async function openPage(slug, { force = false, view = 'editor' } = {}) {
     state.awardIdx = 0;
     state.badgeIdx = 0;
     state.dirty = false;
+    state.look.clear();
+    siteMatch.note = null; siteMatch.before = null; // the match note and its Undo belong to the page they were made on
     state.previewClosed = false; // "preview after voting closes" is for the page it was ticked on
     try { history.replaceState(null, '', '#' + page.slug); } catch {}
     enterView(view);
@@ -1810,11 +1847,12 @@ async function save() {
   try {
     await refreshBadgePictures(); // the vote page uses each badge's stored picture, so bring them all up to date
     const sent = JSON.stringify(state.page);
-    const { page } = await api('PUT', '/pages/' + encodeURIComponent(state.loadedSlug), state.page);
+    const { page } = await api('PUT', '/pages/' + encodeURIComponent(state.loadedSlug), { ...state.page, __look: [...state.look] });
     state.loadedSlug = page.slug;
     if (JSON.stringify(state.page) === sent) {
       state.page = page;
       state.dirty = false;
+      state.look.clear();
     } else {
       // Changes were made while saving: keep them (still unsaved), take only what the server set.
       Object.assign(state.page, { createdAt: page.createdAt, updatedAt: page.updatedAt, owner: page.owner });
@@ -2078,7 +2116,7 @@ function renderUsers() {
   const levels = h('div', { class: 'level-help' },
     h('div', {}, h('span', { class: 'level-tag is-admin' }, 'Admin'), h('span', {}, 'Everything, plus deleting vote pages and managing users.')),
     h('div', {}, h('span', { class: 'level-tag' }, 'User'), h('span', {}, 'Makes and edits vote pages, badges and the awards history, and can publish. Can’t delete pages or see this screen.')),
-    h('div', {}, h('span', { class: 'level-tag mode-tag' }, 'Advanced'), h('span', {}, 'Simple mode shows only the Fields tab. Advanced mode adds Design, Badges and each page’s History settings. Admins always have Advanced; tick it for Users who should too.')));
+    h('div', {}, h('span', { class: 'level-tag mode-tag' }, 'Advanced'), h('span', {}, 'Simple mode shows only the Fields tab, plus Match a site’s look. Advanced mode adds Design, Badges and each page’s History settings. Admins always have Advanced; tick it for Users who should too.')));
 
   // --- add an account ---
   const nu = { username: '', name: '', password: '', level: 'user', advanced: false };
@@ -2088,7 +2126,7 @@ function renderUsers() {
       onclick: (e) => { nu.level = l; levelSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === l))); advField.hidden = l === 'admin'; } }, LEVEL_TEXT[l])));
   const advField = h('label', { class: 'check user-adv' },
     h('input', { type: 'checkbox', onchange: (e) => (nu.advanced = e.target.checked) }),
-    h('span', {}, 'Enable Advanced mode', h('small', {}, 'Design, Badges and page History settings. Without it they only get the Fields tab.')));
+    h('span', {}, 'Enable Advanced mode', h('small', {}, 'Design, Badges and page History settings. Without it they only get the Fields tab and Match a site’s look.')));
   const add = h('form', { class: 'dash-card user-add', onsubmit: async (e) => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]');

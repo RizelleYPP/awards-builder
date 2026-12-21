@@ -67,10 +67,28 @@ const OWNER = () => ({ id: 'owner', username: env.username, name: '', level: 'ad
 
 // Simple mode accounts edit only the Fields tab. When they save, everything set elsewhere
 // (design, colors, header, badges, the page's Awards history settings) is kept as it was.
+// The exception is "Match a site's look", which Simple mode has too: `__look` lists what it changed
+// ('colors', 'fonts', 'logo'), and only those settings are taken from the save. Without it, a save made
+// from an older copy of the page can't undo design work done by someone else.
 function keepAdvancedSettings(body, existing) {
   const out = { ...body };
+  const look = Array.isArray(body.__look) ? body.__look : [];
   for (const k of ['theme', 'design', 'header', 'badges', 'historyDisplay']) out[k] = existing[k];
-  if (Array.isArray(body.awards)) {
+  // Badge pictures are drawn in the browser. A new page made from a template has badges without one yet,
+  // so take the drawn picture for those; otherwise the badge would never show on the vote page.
+  if (Array.isArray(body.badges)) {
+    out.badges = (existing.badges || []).map((b) => {
+      const drawn = !b.png && b.id && body.badges.find((x) => x?.id === b.id);
+      return drawn ? { ...b, png: drawn.png, pngCompact: drawn.pngCompact } : b;
+    });
+  }
+  if (look.includes('colors')) out.theme = { ...existing.theme, ...body.theme };
+  if (look.includes('fonts')) {
+    out.design = { ...existing.design };
+    for (const k of ['headingFont', 'bodyFont', 'headingCase']) if (body.design?.[k]) out.design[k] = body.design[k];
+  }
+  if (look.includes('logo')) out.header = { ...existing.header, ...body.header };
+  if (Array.isArray(body.awards) && !look.includes('colors')) {
     out.awards = body.awards.map((a) => {
       const old = (existing.awards || []).find((x) => x.id && x.id === a?.id);
       return old ? { ...a, color: old.color, ink: old.ink } : a;
@@ -445,9 +463,8 @@ async function apiRoute(req, res, p, m, me, body) {
     return json(res, 200, { preview: { ...preview, imageUrl } });
   }
 
-  // Design tab, "Match a site's look": colors, fonts and a logo read from another site (Advanced mode only).
+  // "Match a site's look" (Fields tab in Simple mode, Design tab in Advanced): colors, fonts and a logo read from another site.
   if (p === '/site-style' && m === 'POST') {
-    if (!canAdvanced) return json(res, 403, { error: 'Matching a site\'s look is part of Advanced mode.' });
     const style = await siteStyle.readSiteStyle(body.url);
     let logo = null;
     if (style.logo) {
