@@ -10,7 +10,7 @@ That link is the only public part of the site. It can be pasted into the apps or
 
 **Live now:** the builder runs at https://awards.paysite.com/admin. A push to `main` on [RizelleYPP/awards-builder](https://github.com/RizelleYPP/awards-builder) deploys it. `GET /healthz` answers `ok` when it's up.
 
-- **Stack:** Node.js 20+. Install the locked dependencies with `npm ci`.
+- **Stack:** Node.js 20.9+ (needed by `sharp`, which prepares SVGs for sharing). Install the locked dependencies with `npm ci`.
 - **Storage:** Production uses MariaDB and the PAYSITE object bucket. Local development can use files in `data/`. See the deployment section of `awards-page/README.md` for environment settings and legacy migration.
 - **Size:** about 7,000 lines of plain JavaScript, HTML and CSS.
 - **Tests:** `npm test` in `awards-page/` (Node's built-in test runner, no extra packages). Run it before every push.
@@ -67,11 +67,11 @@ The hosted site also needs these environment variables (details in the deploymen
 | Area | Summary |
 | --- | --- |
 | **Dashboard** | Totals, "Voting closes soon" and "Voting just closed" lists, and a searchable table of every vote page. Admins also get a Users card, each page's owner and **Copy to user** |
-| **Page editor** | A **Fields** tab (content), a **Design** tab (layout, fonts, colors) and a **History** tab. Live preview in Desktop / Phone size. Draft or Published, with discard changes |
+| **Page editor** | A **Fields** tab (content), a **Design** tab (layout, fonts, colors) and a **History** tab. Live preview in Desktop / Phone size. Draft or Published, with discard changes. Page settings include the link name, browser tab title and tab icon (favicon) |
 | **Simple / Advanced** | Simple shows only the Fields tab, plus Match a site's look. Advanced adds Design, History and Badges. Admins always have Advanced; for each User an admin turns it on. The server keeps the design settings when a Simple-only account saves, except what Match a site's look changed |
 | **Page owners** | Each User sees and edits only the pages they made. Admins see every page and can hand someone a draft copy with **Copy to user**. Pages with no owner ("Admins only") are visible to admins only |
 | **Share strip and card** | Heading, line, X post text and "View our nominations here" text, all editable. **Get text from a site** copies a site's share title, text and picture. Published pages carry Open Graph / X card tags. The shared vote link ends in `?c=<code>`, which changes when the card changes so X shows the new card |
-| **Match a site's look** | Design tab, or the Fields tab in Simple mode: reads a site's colors, fonts, logo and tab icon and fills them in, with Undo (nothing saved until Save) |
+| **Match a site's look** | Design tab, or the Fields tab in Simple mode: reads a site's colors, fonts, logo and tab icon and fills in the ones ticked, with Undo (nothing saved until Save) |
 | **Templates** | Blank, plus 7 ready-made looks: Classic Gold, Red Carpet, Neon Night, Clean Light, Awards Season (3 shows), Winners Showcase, Last Call |
 | **Awards per page** | Up to 6 award shows on one page. Each has its own deadline countdown, official ballot link, nominations and how-to-vote steps |
 | **After the deadline** | The page switches itself to a "Voting has closed" version with winning scenes and the awards list, or keeps its layout with "Voting closed" buttons |
@@ -92,7 +92,7 @@ lib/records.js     storage: MariaDB when AWARDS_DB_NAME is set, otherwise files 
 lib/objects.js     image files: the object bucket, or data/assets/ locally
 lib/page.js        page fields, defaults, validation, fonts list, deadline time zones
 lib/render.js      turns a saved page into the public vote page HTML (and its share card tags)
-lib/store.js       vote pages: save, rename, owner
+lib/store.js       vote pages: save, rename, owner, last-saved time (used to refuse stale saves)
 lib/history.js     shared awards history, with a version so stale saves are refused
 lib/assets.js      image library
 lib/imageSlots.js  which page fields hold images
@@ -144,6 +144,8 @@ admin/login.*      login page
 - **Uploads:** PNG, JPG, WebP, GIF or SVG up to 2 MB each. The type is checked from the file's contents, not its name.
 - **Reading other sites** (Get text, Match a site's look): only `http`/`https` on ports 80 and 443, no logins in the link, public addresses only (checked again on every redirect and connection, so a site can't point the server at itself or the internal network), a few seconds' limit and a size cap.
 - **Hosted login:** hCaptcha check, plus the lockout above.
+- **Site icons:** `.ico` files are read by our own small parser (`lib/icon.js`) with size limits, and stored as PNG.
+- **Dependencies:** run `npm audit --omit=dev` now and then. `sharp` reads SVGs copied from other sites, so keep it up to date.
 - **Page access:** checked on the server for every request, not just hidden in the UI.
 
 ## Running it
@@ -159,8 +161,10 @@ The live site already does 1–3 and 5. Keep them true if it moves to another ho
 7. **Before pushing:** run `npm test`, try the change on a local copy (`npm run local`), then push to `main`. Server changes (`server.js`, `lib/`) need a restart locally; builder files in `admin/` are served fresh.
 
 **Known limits:**
-- Two people saving the *same vote page* at once: the last save wins. (The shared awards history refuses a stale save instead.)
-- X keeps a link's card for days. Share with the vote page's **Share on X** or **Copy page link** button so the link carries the current card code.
+- Two people editing the *same vote page*: the second save is refused with `409` and `stale: true`, and the builder asks whether to replace the other version (`__replace: true`) or keep it. Changes aren't merged. The shared awards history also refuses a stale save, and asks for a reload.
+- Changing a page's link name breaks the old link: there's no redirect.
+- X keeps a link's card for days. Share with the vote page's **Share on X** or **Copy page link** button so the link carries the current card code. A wide picture (about 1200 × 630) works best.
+- The site is behind Cloudflare. If share cards stop showing, check that `/vote/*` isn't giving link-preview bots such as Twitterbot a challenge (`403` with `cf-mitigated: challenge`). This happened in December 2026.
 - Vote counts aren't tracked: fans vote on each show's own ballot site.
 
 ## Moving content from a file-backed copy
