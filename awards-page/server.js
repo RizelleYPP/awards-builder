@@ -295,9 +295,10 @@ async function api(req, res, p, m, me) {
   if (m !== 'GET') {
     if (m !== 'DELETE' && !(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 415, { error: 'Expected JSON.' });
     const origin = req.headers.origin;
-    if (origin && new URL(origin).host !== req.headers.host) return json(res, 403, { error: 'Request blocked.' });
+    if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.host)) return json(res, 403, { error: 'Request blocked.' });
   }
   const body = m === 'GET' || m === 'DELETE' ? null : JSON.parse((await readBody(req)) || '{}');
+  if (m !== 'GET' && m !== 'DELETE' && (!body || typeof body !== 'object')) return json(res, 400, { error: 'Expected JSON.' });
   // Reads, previews and fetching other sites change nothing stored (their library images are saved
   // under the write queue on their own), so they don't wait behind other people's saves.
   if (m === 'GET' || (m === 'POST' && ['/link-preview', '/site-style', '/preview'].includes(p))) return apiRoute(req, res, p, m, me, body);
@@ -494,6 +495,11 @@ async function apiRoute(req, res, p, m, me, body) {
     if (!canSee(existing)) return json(res, 404, { error: 'Page not found.' });
     // store.get() already brings older pages up to date (awards list, design defaults).
     if (m === 'GET') return json(res, 200, { page: existing });
+    // Each page carries when it was last saved. If someone else saved it since this copy was opened, the save
+    // is refused instead of quietly wiping their changes; the builder then asks whether to replace them.
+    if (m === 'PUT' && body.updatedAt && existing.updatedAt && body.updatedAt !== existing.updatedAt && !body.__replace) {
+      return json(res, 409, { stale: true, error: 'Someone else saved this page since you opened it.' });
+    }
     if (m === 'PUT') return json(res, 200, { page: await store.save(canAdvanced ? body : keepAdvancedSettings(body, existing), slug) });
     if (m === 'DELETE') {
       if (!isAdmin) return adminOnly(); // users can make and edit pages, but only admins delete them

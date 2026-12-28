@@ -144,7 +144,7 @@ Badges are drawn in the browser; the picture used on the vote page is saved with
 
 To offer more fonts, add them to `FONTS` (and `BODY_FONTS` for body text) in `lib/page.js`.
 
-**Saving:** **Save** (or `Cmd+S` / `Ctrl+S`) runs one save at a time. Anything typed while a save is running is kept and the page stays marked unsaved. **Duplicate** makes a draft named `<page>-copy` (then `-copy-2`…); link names are at most 64 characters, so long names are shortened to fit the number. If two people save the *same vote page* at once, the last save wins.
+**Saving:** **Save** (or `Cmd+S` / `Ctrl+S`) runs one save at a time. Anything typed while a save is running is kept and the page stays marked unsaved. If someone else (or another tab) saved the same page since you opened it, the builder asks before replacing their version; choose Cancel to keep theirs, and your changes stay on screen, unsaved. **Duplicate** makes a draft named `<page>-copy` (then `-copy-2`…); link names are at most 64 characters, so long names are shortened to fit the number. If two people save the *same vote page* at once, the last save wins.
 
 **Sharing on X:** the vote page's **Share on X** and **Copy page link** buttons (also in the builder's preview) share the vote link with a short card code, like `/vote/my-page?c=4f2a9b`. The code changes whenever the share card's title, text or picture changes. X keeps a link's card for days, so a new code makes it read the page again and show the current card. The code changes nothing on the page. A link typed into **Link to share** is shared exactly as written. X can only read published pages on the live site, never a local or draft link.
 

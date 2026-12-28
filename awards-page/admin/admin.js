@@ -94,7 +94,7 @@ async function api(method, path, body) {
   });
   if (res.status === 401) { location.href = '/admin/login?e=expired'; throw new Error('Logged out'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status}).`), { stale: !!data.stale });
   return data;
 }
 
@@ -1858,7 +1858,13 @@ async function save() {
   try {
     await refreshBadgePictures(); // the vote page uses each badge's stored picture, so bring them all up to date
     const sent = JSON.stringify(state.page);
-    const { page } = await api('PUT', '/pages/' + encodeURIComponent(state.loadedSlug), { ...state.page, __look: [...state.look] });
+    const put = (extra) => api('PUT', '/pages/' + encodeURIComponent(state.loadedSlug), { ...state.page, __look: [...state.look], ...extra });
+    const { page } = await put().catch((e) => {
+      // Saved from somewhere else since it was opened here (another person, or another tab).
+      if (!e.stale) throw e;
+      if (confirm('This page was saved by someone else, or in another tab, since you opened it.\n\nOK: save yours and replace their changes.\nCancel: keep theirs. Your changes stay here, unsaved.')) return put({ __replace: true });
+      throw new Error('Not saved. Copy anything you want to keep, then use Discard changes to see the latest version.');
+    });
     state.loadedSlug = page.slug;
     if (JSON.stringify(state.page) === sent) {
       state.page = page;

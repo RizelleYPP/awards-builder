@@ -44,7 +44,7 @@ test('a Simple mode account can save a matched look, and nothing else from the D
     Object.assign(wanted.design, { headingFont: 'Oswald', align: page.design.align === 'left' ? 'center' : 'left' });
     Object.assign(wanted.header, { show: true, logoLink: 'https://example.com/' });
     wanted.awards[0].color = '#E60000';
-    const put = async (extra) => (await user('PUT', '/pages/mine', { ...wanted, ...extra })).page;
+    const put = async (extra) => (await user('PUT', '/pages/mine', { ...wanted, updatedAt: null, ...extra })).page;
 
     const plain = await put({}); // no match used: all of it stays as it was
     for (const k of ['theme', 'design', 'header']) assert.deepEqual(plain[k], page[k]);
@@ -66,11 +66,23 @@ test('a Simple mode account can save a matched look, and nothing else from the D
     const { page: tpl } = await user('POST', '/pages', { slug: 'tpl', template: 'red-carpet' });
     assert.equal(tpl.badges[0].png, null);
     const png = (n) => 'data:image/png;base64,' + Buffer.concat([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'), Buffer.alloc(n)]).toString('base64');
-    const draw = async (n) => (await user('PUT', '/pages/tpl', { ...tpl, badges: tpl.badges.map((b) => ({ ...b, name: 'Changed', png: png(n), pngCompact: png(n) })) })).page.badges[0];
+    const draw = async (n) => (await user('PUT', '/pages/tpl', { ...tpl, updatedAt: null, badges: tpl.badges.map((b) => ({ ...b, name: 'Changed', png: png(n), pngCompact: png(n) })) })).page.badges[0];
     const drawn = await draw(0);
     assert.match(drawn.png, /^\/media\/.+\.png$/);
     assert.equal(drawn.name, tpl.badges[0].name);
     assert.equal((await draw(1)).png, drawn.png);
+
+    // Two people editing the same page: the later save is refused, unless it's told to replace the other one.
+    const { page: mine } = await user('GET', '/pages/mine');
+    assert.equal((await admin('PUT', '/pages/mine', { ...mine, hero: { ...mine.hero, title: 'From the admin' } })).status, 200);
+    const late = { ...mine, hero: { ...mine.hero, title: 'From the user' } };
+    const refused = await user('PUT', '/pages/mine', late);
+    assert.deepEqual([refused.status, refused.stale], [409, true]);
+    assert.equal((await user('GET', '/pages/mine')).page.hero.title, 'From the admin');
+    const replaced = await user('PUT', '/pages/mine', { ...late, __replace: true });
+    assert.equal(replaced.page.hero.title, 'From the user');
+    assert.equal(replaced.page.__replace, undefined);
+    assert.equal((await user('PUT', '/pages/mine', replaced.page)).status, 200); // saving again carries on as normal
 
     // Allowed to use the tool: a bad address is refused for the address, not for the account.
     assert.equal((await user('POST', '/site-style', { url: 'http://localhost/' })).status, 400);
