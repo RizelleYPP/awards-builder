@@ -5,10 +5,12 @@
 // keeps its own layout. Fetching uses the same safety rules as the Share strip's link reader.
 const { fetchSafe, decode, fail, TIMEOUT_MS } = require('./linkPreview');
 const { FONTS, BODY_FONTS } = require('./page');
+const { iconData } = require('./icon');
 
 const MAX_SHEETS = 5;
 const SHEET_BYTES = 600 * 1024;
 const LOGO_BYTES = 2 * 1024 * 1024;
+const ICON_BYTES = 1024 * 1024;
 
 // ---------- colors ----------
 const NAMED = { black: '#000000', white: '#FFFFFF', red: '#FF0000', green: '#008000', blue: '#0000FF', yellow: '#FFFF00',
@@ -236,7 +238,7 @@ const attrsOf = (tag) => {
 };
 function readHtml(html, base) {
   const abs = (u) => { try { return new URL(u, base).toString(); } catch { return null; } };
-  const sheets = [], google = [], styles = [];
+  const sheets = [], google = [], styles = [], icons = [];
   let themeColor = null, siteName = '', icon = null, logo = null;
   for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
     const a = attrsOf(tag), rel = (a.rel || '').toLowerCase();
@@ -247,6 +249,12 @@ function readHtml(html, base) {
       else sheets.push(u);
     }
     if (/apple-touch-icon/.test(rel) && a.href) icon = icon || abs(a.href);
+    // Browser tab icons. SVG is sharp at any size; otherwise the biggest one the site offers.
+    if (/(^|\s)(icon|apple-touch-icon(-precomposed)?)(\s|$)/.test(rel) && a.href) {
+      const touch = rel.includes('apple');
+      const url = abs(a.href), svg = /svg/i.test(a.type || '') || /\.svg(\?|$)/i.test(a.href);
+      if (url) icons.push({ url, size: svg ? Infinity : parseInt(a.sizes, 10) || (touch ? 180 : 32) });
+    }
   }
   for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) styles.push(m[1]);
   for (const m of styles.join('\n').matchAll(/@import\s+(?:url\()?["']?([^"')\s;]+)/gi)) {
@@ -269,17 +277,31 @@ function readHtml(html, base) {
     }
     if (logo) break;
   }
-  return { sheets: [...new Set(sheets)].slice(0, MAX_SHEETS), google: [...new Set(google.map((g) => g.trim()))], styles, themeColor, siteName, logo: logo || icon };
+  return { sheets: [...new Set(sheets)].slice(0, MAX_SHEETS), google: [...new Set(google.map((g) => g.trim()))], styles, themeColor, siteName, logo: logo || icon,
+    icons: [...new Set([...icons.sort((a, b) => (a.size === b.size ? 0 : b.size - a.size)).map((i) => i.url).slice(0, 4), abs('/favicon.ico')])] };
+}
+
+// The first of the site's tab icons that can be read, as { data }.
+async function readIcon(urls, deadline) {
+  for (const u of urls) {
+    try {
+      const data = iconData(u.startsWith('data:') ? Buffer.from(await (await fetch(u)).arrayBuffer()) : (await fetchSafe(u, { kind: 'icon', maxBytes: ICON_BYTES, deadline })).body);
+      if (data) return { data };
+    } catch {}
+    if (Date.now() > deadline) break;
+  }
+  return null;
 }
 
 // ---------- the whole read ----------
-async function readSiteStyle(raw) {
+async function readSiteStyle(raw, { icon: wantIcon = false } = {}) {
   const deadline = Date.now() + TIMEOUT_MS + 6000;
   let page;
   try { page = await fetchSafe(raw, { kind: 'html', deadline }); }
   catch (e) { throw /reach/.test(e.message) ? fail('Couldn’t reach that site. Check the link; some sites block automatic reading.') : e; }
   const html = page.body.toString('utf8');
   const info = readHtml(html, page.url);
+  const iconRead = wantIcon ? readIcon(info.icons, deadline) : null; // at the same time as the rest
   const sheetTexts = await Promise.all(info.sheets.map((u) =>
     fetchSafe(u, { kind: 'css', maxBytes: SHEET_BYTES, deadline }).then((r) => r.body.toString('utf8')).catch(() => '')));
   const css = readCss([...sheetTexts, ...info.styles].join('\n'));
@@ -295,7 +317,7 @@ async function readSiteStyle(raw) {
       }
     } catch { logo = null; }
   }
-  return { url: page.url, siteName: info.siteName || new URL(page.url).hostname.replace(/^www\./, ''), theme, fonts, logo, sheetsRead: sheetTexts.filter(Boolean).length };
+  return { url: page.url, siteName: info.siteName || new URL(page.url).hostname.replace(/^www\./, ''), theme, fonts, logo, icon: await iconRead, sheetsRead: sheetTexts.filter(Boolean).length };
 }
 
 module.exports = { readSiteStyle, parseColor, readCss, pickColors, pickFonts, matchFont, readHtml };

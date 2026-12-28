@@ -71,7 +71,7 @@ The hosted site also needs these environment variables (details in the deploymen
 | **Simple / Advanced** | Simple shows only the Fields tab, plus Match a site's look. Advanced adds Design, History and Badges. Admins always have Advanced; for each User an admin turns it on. The server keeps the design settings when a Simple-only account saves, except what Match a site's look changed |
 | **Page owners** | Each User sees and edits only the pages they made. Admins see every page and can hand someone a draft copy with **Copy to user**. Pages with no owner ("Admins only") are visible to admins only |
 | **Share strip and card** | Heading, line, X post text and "View our nominations here" text, all editable. **Get text from a site** copies a site's share title, text and picture. Published pages carry Open Graph / X card tags. The shared vote link ends in `?c=<code>`, which changes when the card changes so X shows the new card |
-| **Match a site's look** | Design tab, or the Fields tab in Simple mode: reads a site's colors, fonts and logo and fills them in, with Undo (nothing saved until Save) |
+| **Match a site's look** | Design tab, or the Fields tab in Simple mode: reads a site's colors, fonts, logo and tab icon and fills them in, with Undo (nothing saved until Save) |
 | **Templates** | Blank, plus 7 ready-made looks: Classic Gold, Red Carpet, Neon Night, Clean Light, Awards Season (3 shows), Winners Showcase, Last Call |
 | **Awards per page** | Up to 6 award shows on one page. Each has its own deadline countdown, official ballot link, nominations and how-to-vote steps |
 | **After the deadline** | The page switches itself to a "Voting has closed" version with winning scenes and the awards list, or keeps its layout with "Voting closed" buttons |
@@ -100,7 +100,8 @@ lib/users.js       builder accounts
 lib/sessions.js    login sessions (Remember me)
 lib/captcha.js     hCaptcha check on the hosted login
 lib/linkPreview.js safe fetching of other sites (Get text), public addresses only
-lib/siteStyle.js   reads a site's colors, fonts and logo (Match a site's look)
+lib/siteStyle.js   reads a site's colors, fonts, logo and tab icon (Match a site's look)
+lib/icon.js        recognises site icons, turns .ico into PNG
 lib/templates.js   the "+ New page" templates
 lib/seed.js        generic example page on first start
 sql/schema.sql     database tables

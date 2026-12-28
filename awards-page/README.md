@@ -48,7 +48,7 @@ Admins add more people on the **Users** screen (sidebar):
 
 **Simple and Advanced mode**
 
-- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts and logo), which sits right after Link & status.
+- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status.
 - **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
 - Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
 - Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
@@ -86,7 +86,7 @@ The settings are split into two tabs.
 
 **Fields tab**
 
-- **Link & status**: link name (the `<link-name>` in the URL), published on/off, browser tab title
+- **Link & status**: link name (the `<link-name>` in the URL), published on/off, browser tab title, **browser tab icon** (the favicon, optional: a simple square image, at least 180 × 180; it's also the icon when someone adds the page to a phone's home screen, except SVGs)
 - **Top of page**: eyebrow, headline, intro
 - **Awards on this page**: one page can hold up to 6 award shows (for shows that run at the same time). Use **+ Add award**, click an award to edit it, and move or remove it. Each award has its own:
   - **Award details**: full and short name, year, official ballot link, voting deadline with time zone (countdown; buttons switch to "Voting closed" by themselves when it passes), award logo (or an automatic badge), and an optional small logo for its button
@@ -96,7 +96,7 @@ The settings are split into two tabs.
 
 **Design tab**
 
-- **Match a site's look**: paste a site's address and click **Match look**. The builder's server reads that page and its main stylesheets (public `http`/`https` sites only, normal ports, a few seconds' limit) and fills in, for each box ticked: **Colors (page and awards)** (background, cards, text, secondary text, and an accent that stands out from the background; the accent also replaces every award's color, so a template's own colors don't stay behind), **Fonts** (the site's heading and body fonts if they're in the font list, otherwise the closest one; and ALL CAPS headings if the site uses them), **Logo in the header** (saved to Assets › Logos, header turned on, logo linked to the site). Like a browser, the site's own CSS wins over a framework loaded before it (Bootstrap's default blue is ignored in favour of the site's most-used colour), and dark-mode and print styles are skipped. It never copies the site's CSS, so the layout stays the same. A note lists what changed; nothing is saved until you click Save. Results are a best guess: sites that block automatic reading or build their look with JavaScript may give little. **Undo match** puts back the look from before matching, until you open another page. In Simple mode this section is on the Fields tab.
+- **Match a site's look**: paste a site's address and click **Match look**. The builder's server reads that page and its main stylesheets (public `http`/`https` sites only, normal ports, a few seconds' limit) and fills in, for each box ticked: **Colors (page and awards)** (background, cards, text, secondary text, and an accent that stands out from the background; the accent also replaces every award's color, so a template's own colors don't stay behind), **Fonts** (the site's heading and body fonts if they're in the font list, otherwise the closest one; and ALL CAPS headings if the site uses them), **Logo in the header** (saved to Assets › Logos, header turned on, logo linked to the site), **Browser tab icon** (the site's own favicon, saved to Assets › Logos; the sharpest one it offers, and `.ico` files are turned into PNG). Like a browser, the site's own CSS wins over a framework loaded before it (Bootstrap's default blue is ignored in favour of the site's most-used colour), and dark-mode and print styles are skipped. It never copies the site's CSS, so the layout stays the same. A note lists what changed; nothing is saved until you click Save. Results are a best guess: sites that block automatic reading or build their look with JavaScript may give little. **Undo match** puts back the look from before matching, until you open another page. In Simple mode this section is on the Fields tab.
 - **Layout & alignment**: text left or centered; award logo on the right, left, centered above the text, or hidden; page width (narrow / normal / wide); spacing between sections (compact / normal / roomy)
 - **Fonts**: heading font (18 Google Fonts), all caps or as typed, heading size (small / medium / large), body font (10 Google Fonts)
 - **With 2 or more awards**: *One at a time* (visitors pick an award with its button at the top) or *All on the page* (awards one below the other; the buttons jump to each). Direct links like `/vote/<link-name>#<award-short-name>` open a page with that award selected.
@@ -180,7 +180,8 @@ lib/imageSlots.js  which page fields hold images
 lib/sessions.js    login sessions (Remember me)
 lib/captcha.js     hCaptcha check on the hosted login
 lib/linkPreview.js reads other sites safely for Get text (public addresses only)
-lib/siteStyle.js   reads a site's colors, fonts and logo for Match a site's look
+lib/siteStyle.js   reads a site's colors, fonts, logo and tab icon for Match a site's look
+lib/icon.js        recognises site icons and turns .ico files into PNG
 lib/seed.js        example page on first start
 lib/templates.js   ready-made templates for "+ New page"
 lib/assets.js      asset library: uploads, folders, where each image is used

@@ -7,7 +7,7 @@ function imageSlots(page) {
     out.push([a, 'emblem', `${n} logo`, 'logos'], [a, 'buttonLogo', `${n} button logo`, 'logos']);
     (a.steps || []).forEach((s, j) => out.push([s, 'image', `${label ? a.name + ' ' : ''}How to vote step ${j + 1}`, 'screenshots']));
   });
-  out.push([page.header, 'logo', 'Site logo', 'logos']);
+  out.push([page.header, 'logo', 'Site logo', 'logos'], [page.meta, 'favicon', 'Browser tab icon', 'logos']);
   if (page.share) out.push([page.share, 'image', 'Share card picture', 'thumbnails']);
   (page.badges || []).forEach((b) => out.push([b, 'logo', `${b.name} medal logo`, 'logos'], [b, 'image', `${b.name} emblem`, 'badges'], [b, 'png', `${b.name} badge`, 'badges'], [b, 'pngCompact', `${b.name} compact badge`, 'badges']));
   return out.filter(([o, k]) => o && typeof o[k] === 'string' && o[k].startsWith('data:'));

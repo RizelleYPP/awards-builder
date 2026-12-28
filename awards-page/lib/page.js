@@ -75,7 +75,7 @@ function defaults(slug = 'new-award') {
   return {
     slug,
     published: false,
-    meta: { pageTitle: 'Vote for us' },
+    meta: { pageTitle: 'Vote for us', favicon: null },
     theme: {
       accent: '#D9B25F',
       accentInk: '#1A1408',
@@ -395,7 +395,7 @@ function validate(input) {
   return {
     slug,
     published: !!p.published,
-    meta: { pageTitle: str(p.meta?.pageTitle, 120, 'Browser tab title') },
+    meta: { pageTitle: str(p.meta?.pageTitle, 120, 'Browser tab title'), favicon: image(p.meta?.favicon, 'Browser tab icon') },
     theme: {
       accent: color(t.accent, 'Accent color'),
       accentInk: color(t.accentInk, 'Button text color'),

@@ -49,3 +49,18 @@ test('the builder preview shares the same coded link as the live page', () => {
   const link = (html) => /&amp;url=([^"&]*)/.exec(html)[1];
   assert.equal(link(renderPage(page, { ...opts, preview: true })), link(renderPage(page, opts)));
 });
+
+test('a page can have its own browser tab icon', () => {
+  const page = validate({ ...defaults('my-page'), published: true });
+  assert.doesNotMatch(renderPage(page, {}), /rel="(icon|apple-touch-icon)"/);
+  page.meta.favicon = '/media/0123456789abcdef.png';
+  const saved = validate(page);
+  assert.equal(saved.meta.favicon, '/media/0123456789abcdef.png');
+  assert.match(renderPage(saved, {}), /<link rel="icon" href="\/media\/0123456789abcdef\.png">\n<link rel="apple-touch-icon" href="\/media\/0123456789abcdef\.png">/);
+  page.meta.favicon = '/media/0123456789abcdef.svg';
+  const svg = renderPage(validate(page), {});
+  assert.match(svg, /<link rel="icon" href="[^"]+\.svg" type="image\/svg\+xml">/);
+  assert.doesNotMatch(svg, /apple-touch-icon/);
+  page.meta.favicon = 'https://example.com/icon.png';
+  assert.throws(() => validate(page), /Browser tab icon/);
+});

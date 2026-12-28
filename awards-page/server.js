@@ -465,12 +465,15 @@ async function apiRoute(req, res, p, m, me, body) {
 
   // "Match a site's look" (Fields tab in Simple mode, Design tab in Advanced): colors, fonts and a logo read from another site.
   if (p === '/site-style' && m === 'POST') {
-    const style = await siteStyle.readSiteStyle(body.url);
-    let logo = null;
+    const style = await siteStyle.readSiteStyle(body.url, { icon: !!body.icon });
+    let logo = null, icon = null;
     if (style.logo) {
       try { logo = (await records.write(() => assets.add({ data: style.logo.data, name: `${style.siteName} logo`, folder: 'logos' }, me.username))).asset.url; } catch { logo = null; }
     }
-    return json(res, 200, { style: { ...style, logo } });
+    if (style.icon) {
+      try { icon = (await records.write(() => assets.add({ data: style.icon.data, name: `${style.siteName} icon`, folder: 'logos' }, me.username))).asset.url; } catch { icon = null; }
+    }
+    return json(res, 200, { style: { ...style, logo, icon } });
   }
 
   if (p === '/preview' && m === 'POST') {

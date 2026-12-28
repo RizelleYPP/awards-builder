@@ -46,7 +46,7 @@ const state = {
   users: [],          // Users screen
   creds: null,        // login details just set on the Users screen, shown once so they can be copied
   minPassword: 10,
-  look: new Set(), // what "Match a site's look" changed since the last save: colors, fonts, logo
+  look: new Set(), // what "Match a site's look" changed since the last save: colors, fonts, logo, icon
   previewClosed: false, // preview shows the page as it will look after voting closes
   hist: [],           // shared awards history entries (Awards history screen)
   histDirty: false,
@@ -194,6 +194,7 @@ const SECTIONS = [
     ['slug', 'Link name', 'slug', { help: 'Lowercase letters, numbers and dashes. Changing it changes the public link.' }],
     ['published', 'Published', 'toggle', { help: 'When off, the public link shows "page not available".' }],
     ['meta.pageTitle', 'Browser tab title', 'text'],
+    ['meta.favicon', 'Browser tab icon (favicon, optional)', 'image', { help: 'The small icon next to the title in the browser tab. Use a simple square image, at least 180 × 180. "Match a site\'s look" can copy the site\'s own icon.' }],
   ] },
   { tab: 'content', title: 'Top of page', open: true, fields: [
     ['hero.eyebrow', 'Small line above the headline', 'text'],
@@ -237,11 +238,11 @@ const SECTIONS = [
     ['share.url', 'Link to share', 'url', { defaultValue: thisVoteLink, help: 'This vote page\'s link, unless you change it to share a different page.' }],
     ['share.cardTitle', 'Share card title', 'text', { help: 'The link preview when this page is shared on X or in apps. "Get text" copies the site\'s own card here. Empty: the heading above, or the page title.' }],
     ['share.cardText', 'Share card text', 'textarea', { help: 'Empty: the line above, or the page intro.' }],
-    ['share.image', 'Share card picture', 'image', { help: '"Get text" copies the site\'s card picture. Without one, the header logo or award logo is used.' }],
+    ['share.image', 'Share card picture (OG image)', 'image', { help: 'Shown when the link is shared on X or in apps. A wide picture works best, about 1200 × 630; taller ones may be cropped. "Get text" copies the site\'s card picture. Without one, the header logo or award logo is used.' }],
   ] },
 
   { tab: 'design', title: 'Match a site\'s look', open: true, kind: 'site-style',
-    help: 'Paste a site\'s address to use its colors, fonts and logo on this page. The layout stays the same. Check the preview, then Save.' },
+    help: 'Paste a site\'s address to use its colors, fonts, logo and browser tab icon on this page. The layout stays the same. Check the preview, then Save.' },
   { tab: 'design', title: 'Layout & alignment', open: true, fields: [
     ['design.align', 'Text alignment', 'choice', { options: [['left', 'Left'], ['center', 'Center']] }],
     ['design.heroLayout', 'Award logo position', 'choice', { options: [['right', 'Right'], ['left', 'Left'], ['center', 'Center'], ['none', 'Hidden']] }],
@@ -313,16 +314,17 @@ async function getShareText(btn, url) {
 
 // "Match a site's look" (Design tab; in Simple mode it's on the Fields tab). The server reads the site;
 // this fills the design settings to check before saving. `before` is the look to go back to with Undo.
-const siteMatch = { url: '', colors: true, fonts: true, logo: true, note: null, before: null };
+const siteMatch = { url: '', colors: true, fonts: true, logo: true, icon: true, note: null, before: null };
 const LOOK_FONTS = ['headingFont', 'bodyFont', 'headingCase'];
 const awardColorsOf = (p) => p.awards.map((a) => ({ id: a.id, color: a.color, ink: a.ink }));
-// Called right before a match changes `part` ('colors', 'fonts' or 'logo'): remembers how it was, for Undo, and
+// Called right before a match changes `part` ('colors', 'fonts', 'logo' or 'icon'): remembers how it was, for Undo, and
 // notes the change, which tells the server what a Simple mode save may change.
 function beforeLook(part) {
   const p = state.page, b = (siteMatch.before ||= {});
   if (part === 'colors') b.colors ||= { theme: { ...p.theme }, awards: awardColorsOf(p) };
   if (part === 'fonts') b.fonts ||= Object.fromEntries(LOOK_FONTS.map((k) => [k, p.design[k]]));
   if (part === 'logo') b.logo ||= { ...p.header };
+  if (part === 'icon') b.icon ||= { favicon: p.meta.favicon || null };
   state.look.add(part);
 }
 function undoSiteLook() {
@@ -330,6 +332,7 @@ function undoSiteLook() {
   if (!old) return;
   for (const part of Object.keys(old)) state.look.add(part); // so undoing a match that was already saved can be saved too
   if (old.logo) Object.assign(p.header, old.logo);
+  if (old.icon) Object.assign(p.meta, old.icon);
   if (old.fonts) Object.assign(p.design, old.fonts);
   if (old.colors) {
     Object.assign(p.theme, old.colors.theme);
@@ -348,7 +351,7 @@ function siteStyleControls() {
   const n = siteMatch.note;
   return [
     h('label', { class: 'field', for: 'site-style-url' }, h('span', {}, 'Site address'), h('div', { class: 'input-action' }, input, btn)),
-    h('div', { class: 'site-style-opts' }, opt('colors', 'Colors (page and awards)'), opt('fonts', 'Fonts'), opt('logo', 'Logo in the header')),
+    h('div', { class: 'site-style-opts' }, opt('colors', 'Colors (page and awards)'), opt('fonts', 'Fonts'), opt('logo', 'Logo in the header'), opt('icon', 'Browser tab icon')),
     n ? h('div', { class: 'site-style-note', role: 'status' },
       h('strong', {}, `Matched ${n.site}`),
       n.swatches.length ? h('div', { class: 'site-style-swatches' }, n.swatches.map(([c, t]) => h('span', { title: `${t} ${c}` }, h('i', { style: `background:${c}` }), t))) : null,
@@ -359,11 +362,11 @@ function siteStyleControls() {
 async function matchSiteLook(btn) {
   const url = siteMatch.url.trim();
   if (!url) { toast('Paste the site\'s address first.', true); return; }
-  if (!siteMatch.colors && !siteMatch.fonts && !siteMatch.logo) { toast('Tick at least one thing to match.', true); return; }
+  if (!siteMatch.colors && !siteMatch.fonts && !siteMatch.logo && !siteMatch.icon) { toast('Tick at least one thing to match.', true); return; }
   btn.disabled = true; btn.textContent = 'Reading the site…';
   try {
     const slug = state.loadedSlug;
-    const { style: st } = await api('POST', '/site-style', { url });
+    const { style: st } = await api('POST', '/site-style', { url, icon: siteMatch.icon });
     if (!state.page || state.loadedSlug !== slug) return; // another page was opened while the site was being read
     const p = state.page, lines = [], swatches = [];
     const t = st.theme;
@@ -401,6 +404,14 @@ async function matchSiteLook(btn) {
         lines.push('Logo added to the header (saved in Assets › Logos).');
         state.assets = null; // the library has a new image
       } else lines.push('No logo was found on the site, so the header stayed as it was.');
+    }
+    if (siteMatch.icon) {
+      if (st.icon) {
+        beforeLook('icon');
+        p.meta.favicon = st.icon;
+        lines.push('Browser tab icon added (see Link & status on the Fields tab).');
+        state.assets = null;
+      } else lines.push('No tab icon could be read from the site, so it stayed as it was.');
     }
     siteMatch.note = { site: st.siteName, lines, swatches };
     onChange('theme.background', p.theme.background, { rerender: true });

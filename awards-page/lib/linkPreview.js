@@ -54,11 +54,13 @@ function checkUrl(raw) {
 }
 
 // One request. `kind` says what's expected back: 'html' and 'css' may be cut short at maxBytes
-// (only the top is needed); an 'image' must arrive whole.
+// (only the top is needed); an 'image' or 'icon' must arrive whole.
 const KINDS = {
   html: { accept: 'text/html,application/xhtml+xml', ok: (t) => !t || /html/i.test(t), wrong: 'That link isn’t a web page.' },
   css: { accept: 'text/css,*/*;q=0.1', ok: (t) => !t || /css|text\/plain/i.test(t), wrong: 'That isn’t a stylesheet.' },
-  image: { accept: 'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8', ok: (t) => /^image\//i.test(t), wrong: 'That isn’t an image.' },
+  // site icons are often sent without a proper image type; what they are is checked from the bytes
+  icon: { accept: 'image/png,image/svg+xml,image/x-icon,image/*;q=0.8', ok: (t) => !t || /^image\/|octet-stream/i.test(t), wrong: 'That isn’t an image.', whole: true },
+  image: { accept: 'image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8', ok: (t) => /^image\//i.test(t), wrong: 'That isn’t an image.', whole: true },
 };
 function get(u, deadline, kind, maxBytes) {
   const k = KINDS[kind];
@@ -80,10 +82,10 @@ function get(u, deadline, kind, maxBytes) {
       const finish = () => { if (done) return; done = true; req.destroy(); resolve({ body: Buffer.concat(chunks), type }); };
       body.on('data', (c) => {
         chunks.push(c); size += c.length;
-        if (size >= maxBytes) { if (kind === 'image') { done = true; req.destroy(); reject(fail('That image is too big.')); } else finish(); }
+        if (size >= maxBytes) { if (k.whole) { done = true; req.destroy(); reject(fail('That image is too big.')); } else finish(); }
       });
       body.on('end', finish);
-      body.on('error', (e) => (size && kind !== 'image' ? finish() : reject(e)));
+      body.on('error', (e) => (size && !k.whole ? finish() : reject(e)));
     });
     const tooSlow = () => req.destroy(fail('That page took too long to answer.'));
     const timer = setTimeout(tooSlow, Math.max(500, deadline - Date.now())); // whole request, not just quiet time

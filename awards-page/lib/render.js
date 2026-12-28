@@ -183,6 +183,12 @@ function historySection(page, entries, { force = false } = {}) {
 
 // Link preview tags (X card, Open Graph). The card copies the source site's card (Get text) when there is one,
 // else the share strip's heading/line, else the page title and intro.
+// The page's icon in browser tabs and bookmarks (favicon), and on phone home screens (which can't use SVG).
+function iconTags(icon) {
+  if (!icon) return '';
+  const svg = /\.svg$|^data:image\/svg/.test(icon);
+  return `<link rel="icon" href="${esc(icon)}"${svg ? ' type="image/svg+xml"' : ''}>${svg ? '' : `\n<link rel="apple-touch-icon" href="${esc(icon)}">`}`;
+}
 function shareTags(page, { title, publicUrl, cardImage }) {
   const s = page.share || {};
   const cardTitle = s.cardTitle || s.title || title, cardText = s.cardText || s.blurb || page.hero.subtitle || '';
@@ -276,6 +282,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
+${iconTags(page.meta.favicon)}
 ${preview ? '' : shareTags(page, { title, publicUrl, cardImage })}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
