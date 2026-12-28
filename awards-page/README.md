@@ -52,7 +52,7 @@ Admins add more people on the **Users** screen (sidebar):
 - **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
 - Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
 - Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
-- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were. The one exception is what **Match a site's look** changed: only the parts that were ticked (colors, fonts, logo) are saved.
+- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were. The one exception is what **Match a site's look** changed: only the parts that were ticked (colors, fonts, logo, tab icon) are saved.
 - Everyone except the owner can **Change password** from the top bar (needs their current password).
 - Passwords are stored only as scrypt hashes in `data/users.json`; at least 10 characters.
 
@@ -144,7 +144,7 @@ Badges are drawn in the browser; the picture used on the vote page is saved with
 
 To offer more fonts, add them to `FONTS` (and `BODY_FONTS` for body text) in `lib/page.js`.
 
-**Saving:** **Save** (or `Cmd+S` / `Ctrl+S`) runs one save at a time. Anything typed while a save is running is kept and the page stays marked unsaved. If someone else (or another tab) saved the same page since you opened it, the builder asks before replacing their version; choose Cancel to keep theirs, and your changes stay on screen, unsaved. **Duplicate** makes a draft named `<page>-copy` (then `-copy-2`…); link names are at most 64 characters, so long names are shortened to fit the number. If two people save the *same vote page* at once, the last save wins.
+**Saving:** **Save** (or `Cmd+S` / `Ctrl+S`) runs one save at a time. Anything typed while a save is running is kept and the page stays marked unsaved. If someone else (or another tab) saved the same page since you opened it, the builder asks before replacing their version; choose Cancel to keep theirs, and your changes stay on screen, unsaved. **Duplicate** makes a draft named `<page>-copy` (then `-copy-2`…); link names are at most 64 characters, so long names are shortened to fit the number.
 
 **Sharing on X:** the vote page's **Share on X** and **Copy page link** buttons (also in the builder's preview) share the vote link with a short card code, like `/vote/my-page?c=4f2a9b`. The code changes whenever the share card's title, text or picture changes. X keeps a link's card for days, so a new code makes it read the page again and show the current card. The code changes nothing on the page. A link typed into **Link to share** is shared exactly as written. X can only read published pages on the live site, never a local or draft link.
 
