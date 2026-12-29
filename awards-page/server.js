@@ -124,6 +124,18 @@ async function cardImageOf(page, base) {
   return { cardImage: /^https?:\/\//.test(card.image) ? card.image : base + card.image, cardKey: card.key, cardWide: card.ready };
 }
 
+// Width and height of the page's how-to-vote screenshots, by address, for the steps' layout.
+async function stepImageSizes(page) {
+  const sizes = {};
+  const shots = page.awards.filter((a) => a.showSteps !== false).flatMap((a) => a.steps.map((s) => s.image));
+  await Promise.all([...new Set(shots)].map(async (src) => {
+    const m = assets.MEDIA_RE.exec(src || '');
+    const a = m && await assets.get(m[1]).catch(() => null);
+    if (a?.width > 0 && a.height > 0) sizes[src] = { width: a.width, height: a.height };
+  }));
+  return sizes;
+}
+
 function baseUrl(req) {
   if (env.baseUrl) return env.baseUrl;
   const proto = req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http');
@@ -208,7 +220,7 @@ async function handle(req, res) {
   if (vote && (m === 'GET' || m === 'HEAD')) {
     const page = await store.get(String(decodeSafe(vote[1]) ?? '').toLowerCase());
     if (!page || !page.published) return send(res, 404, notFoundPage(), PUBLIC_HEADERS);
-    return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list(), ...(await cardImageOf(page, baseUrl(req))) }), PUBLIC_HEADERS);
+    return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list(), ...(await cardImageOf(page, baseUrl(req))), imageSizes: await stepImageSizes(page) }), PUBLIC_HEADERS);
   }
 
   if (p === '/' && m === 'GET') return redirect(res, '/admin');
@@ -482,7 +494,7 @@ async function apiRoute(req, res, p, m, me, body) {
     catch (e) { return json(res, 200, { error: e.message }); }
     // Served from its own short-lived URL so it runs under the public page's rules, not the admin's.
     const id = crypto.randomBytes(18).toString('hex');
-    previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed, ...(await cardImageOf(page, baseUrl(req))) }), exp: Date.now() + 10 * 60 * 1000 });
+    previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed, ...(await cardImageOf(page, baseUrl(req))), imageSizes: await stepImageSizes(page) }), exp: Date.now() + 10 * 60 * 1000 });
     if (previews.size > 200) previews.delete(previews.keys().next().value);
     return json(res, 200, { url: `/admin/preview/${id}` });
   }
