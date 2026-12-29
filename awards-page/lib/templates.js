@@ -13,10 +13,10 @@ function deadlineIn(days) {
 const YEAR = String(new Date().getFullYear() + 1);
 
 const STEPS = [
-  { text: 'Click **Cast your vote** to open the official ballot.', image: null },
-  { text: 'Sign in or create a free account if the ballot asks you to.', image: null },
-  { text: 'Find **our category** and select **our nominee**.', image: null },
-  { text: 'Submit your ballot. Thank you!', image: null },
+  { text: 'Click **Cast your vote** to open the official ballot.' },
+  { text: 'Sign in or create a free account if the ballot asks you to.' },
+  { text: 'Find **our category** and select **our nominee**.' },
+  { text: 'Submit your ballot. Thank you!' },
 ];
 
 function award(over) {
@@ -24,7 +24,7 @@ function award(over) {
     ...defaultAward(),
     year: YEAR,
     deadline: deadlineIn(21),
-    steps: STEPS.map((s) => ({ ...s })),
+    steps: STEPS.map((s) => ({ ...s, images: [] })),
     ...over,
   };
 }

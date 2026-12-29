@@ -5,7 +5,7 @@ function imageSlots(page) {
   page.awards.forEach((a) => {
     const n = a.fullName || a.name || 'Award';
     out.push([a, 'emblem', `${n} logo`, 'logos'], [a, 'buttonLogo', `${n} button logo`, 'logos']);
-    (a.steps || []).forEach((s, j) => out.push([s, 'image', `${label ? a.name + ' ' : ''}How to vote step ${j + 1}`, 'screenshots']));
+    (a.steps || []).forEach((s, j) => (s.images || []).forEach((_, k) => out.push([s.images, k, `${label ? a.name + ' ' : ''}How to vote step ${j + 1}${k ? ` (${k + 1})` : ''}`, 'screenshots'])));
   });
   out.push([page.header, 'logo', 'Site logo', 'logos'], [page.meta, 'favicon', 'Browser tab icon', 'logos']);
   if (page.share) out.push([page.share, 'image', 'Share card picture', 'thumbnails']);

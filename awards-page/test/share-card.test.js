@@ -69,10 +69,24 @@ test('how-to-vote screenshots keep their shape, sit under the text, and wide one
   const page = validate(defaults('my-page'));
   const wide = '/media/0123456789abcdef.png', tall = '/media/fedcba9876543210.png';
   page.awards[0].showSteps = true;
-  page.awards[0].steps = [{ text: 'One', image: null }, { text: 'Two', image: wide }, { text: 'Three', image: tall }];
+  page.awards[0].steps = [{ text: 'One', images: [] }, { text: 'Two', images: [wide] }, { text: 'Three', images: [tall] }];
   const html = renderPage(page, { imageSizes: { [wide]: { width: 785, height: 339 }, [tall]: { width: 390, height: 844 } } });
   assert.match(html, /<ol class="steps is-stacked"><li class="step"><p>One/);
-  assert.match(html, /<li class="step"><p>Two<\/p><img class="shot" src="[^"]+" alt="" width="785" height="339">/);
-  assert.match(html, /<li class="step"><p>Three<\/p><img class="shot" src="[^"]+" alt="" width="390" height="844">/);
+  assert.match(html, /<li class="step"><p>Two<\/p><div class="shots"><img class="shot" src="[^"]+" alt="" width="785" height="339"><\/div>/);
+  assert.match(html, /<li class="step"><p>Three<\/p><div class="shots"><img class="shot is-tall" src="[^"]+" alt="" width="390" height="844">/);
   assert.match(renderPage(page, {}), /<ol class="steps has-shots"><li class="step">/); // sizes unknown: columns
+});
+
+test('a step holds several screenshots, and pages from before keep their one', () => {
+  const page = defaults('my-page'), one = '/media/0123456789abcdef.png', two = '/media/fedcba9876543210.png';
+  page.awards[0].showSteps = true;
+  page.awards[0].steps = [{ text: 'Old', image: one }, { text: 'Old, none', image: null }, { text: 'New', images: [two, null, one] }];
+  const saved = validate(page);
+  assert.deepEqual(saved.awards[0].steps, [{ text: 'Old', images: [one] }, { text: 'Old, none', images: [] }, { text: 'New', images: [two, one] }]);
+  assert.deepEqual(validate(saved).awards[0].steps, saved.awards[0].steps);
+  assert.match(renderPage(saved), /<ol class="steps is-stacked">.*<div class="shots is-many"><img class="shot" src="\/media\/fedc[^>]*><img class="shot" src="\/media\/0123/);
+  page.awards[0].steps = [{ text: '', images: Array(7).fill(one) }];
+  assert.throws(() => validate(page), /up to 6/);
+  page.awards[0].steps = [null, { text: '', images: ['javascript:alert(1)'] }];
+  assert.throws(() => validate(page), /Step 2 screenshot/);
 });

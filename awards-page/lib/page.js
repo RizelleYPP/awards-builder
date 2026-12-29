@@ -8,6 +8,7 @@ const MEDIA_RE = /^\/media\/[a-f0-9]{16}\.(?:png|jpg|webp|gif|svg)$/; // an imag
 const AWARD_ID_RE = /^[a-z0-9]{1,24}$/;
 const TARGET_RE = /^[a-z0-9]{1,24}:[a-z0-9]{1,24}$/; // "awardId:nominationId"
 const LOCAL_DT_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+const MAX_STEP_IMAGES = 6; // screenshots under one how-to-vote step
 const MAX_IMAGE_CHARS = 2_800_000; // about 2 MB of image once decoded
 
 // Google Fonts offered in the Design tab. `weights` = weights that exist for the font
@@ -178,10 +179,10 @@ function defaultAward() {
     ],
     showSteps: true,
     steps: [
-      { text: 'Click **Cast your vote** to open the official ballot.', image: null },
-      { text: 'Sign in or create a free account if the ballot asks you to.', image: null },
-      { text: 'Find **your category** and select **our nominee**.', image: null },
-      { text: 'Submit your ballot. Thank you!', image: null },
+      { text: 'Click **Cast your vote** to open the official ballot.', images: [] },
+      { text: 'Sign in or create a free account if the ballot asks you to.', images: [] },
+      { text: 'Find **your category** and select **our nominee**.', images: [] },
+      { text: 'Submit your ballot. Thank you!', images: [] },
     ],
   };
 }
@@ -216,7 +217,12 @@ function migrate(p) {
       nomIds.add(nid);
       return { ...n, id: nid };
     });
-    return { ...a, id, nominations, showSteps: a?.showSteps !== false };
+    // Steps held one screenshot (image) before they could hold several (images).
+    const steps = (Array.isArray(a?.steps) ? a.steps : []).map((st) => {
+      const { image: one, ...rest } = st || {};
+      return { ...rest, images: Array.isArray(rest.images) ? rest.images : one ? [one] : [] };
+    });
+    return { ...a, id, nominations, steps, showSteps: a?.showSteps !== false };
   });
   out.design = designOf(out);
   out.historyDisplay = { ...defaultHistoryDisplay(), ...(out.historyDisplay || {}) };
@@ -284,6 +290,7 @@ function validateAward(a, i, many) {
   const steps = Array.isArray(a.steps) ? a.steps : [];
   if (noms.length > 30) throw bad(`${L('Nominations')}: up to 30.`);
   if (steps.length > 10) throw bad(`${L('Steps')}: up to 10.`);
+  steps.forEach((st, j) => { if (st.images.length > MAX_STEP_IMAGES) throw bad(`${L(`Step ${j + 1} screenshots`)}: up to ${MAX_STEP_IMAGES}.`); });
   return {
     id: a.id, // set and de-duplicated by migrate()
     name: str(a.name, 40, L('Short award name')) || 'Award',
@@ -307,7 +314,7 @@ function validateAward(a, i, many) {
     showSteps: a.showSteps !== false,
     steps: steps.map((st, j) => ({
       text: str(st?.text, 400, L(`Step ${j + 1}`)),
-      image: image(st?.image, L(`Step ${j + 1} screenshot`)),
+      images: st.images.map((v) => image(v, L(`Step ${j + 1} screenshot`))).filter(Boolean),
     })),
   };
 }

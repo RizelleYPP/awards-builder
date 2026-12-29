@@ -21,10 +21,10 @@ async function seedIfEmpty() {
       { category: 'Another Category', nominee: 'Nominee name', note: '' },
     ],
     steps: [
-      { text: 'Click **Cast your vote** to open the official ballot.', image: null },
-      { text: 'Sign in or create a free account if the ballot asks you to.', image: null },
-      { text: 'Find **Best Category** and select our nominee.', image: null },
-      { text: 'Submit your ballot. Thank you!', image: null },
+      { text: 'Click **Cast your vote** to open the official ballot.', images: [] },
+      { text: 'Sign in or create a free account if the ballot asks you to.', images: [] },
+      { text: 'Find **Best Category** and select our nominee.', images: [] },
+      { text: 'Submit your ballot. Thank you!', images: [] },
     ],
   }];
   p.share.text = 'I voted! Show some love at the Fan Choice Awards 🗳️';

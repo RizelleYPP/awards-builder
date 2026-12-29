@@ -83,7 +83,13 @@ function badgeSlider(badges) {
 
 // How-to-vote screenshots. `sizes` has each library image's width and height, so the page keeps its place while they load.
 const isWideShot = (src, sizes) => { const z = sizes[src]; return !!z && z.width >= 480 && z.width / z.height >= 1.9; };
-const shotImg = (src, sizes) => `<img class="shot" src="${esc(src)}" alt=""${sizes[src] ? ` width="${sizes[src].width}" height="${sizes[src].height}"` : ''}>`;
+const shotImg = (src, sizes) => `<img class="shot${sizes[src]?.height > sizes[src]?.width ? ' is-tall' : ''}" src="${esc(src)}" alt=""${sizes[src] ? ` width="${sizes[src].width}" height="${sizes[src].height}"` : ''}>`;
+
+// Steps sit in columns, unless a step has a wide screenshot or several: then they run down the page.
+function stepsLayout(steps, sizes) {
+  if (steps.some((st) => st.images.length > 1 || st.images.some((src) => isWideShot(src, sizes)))) return ' is-stacked';
+  return steps.some((st) => st.images.length) ? ' has-shots' : '';
+}
 
 function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {} }) {
   const deadline = deadlineInstant(a.deadline, a.timeZone);
@@ -105,7 +111,7 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
 
   const steps = showSteps ? `<div class="eyebrow">Step by step</div>
       <h3 class="how-h">How to vote on ${esc(a.name)}</h3>
-      <ol class="steps${a.steps.some((st) => isWideShot(st.image, imageSizes)) ? ' is-stacked' : a.steps.some((st) => st.image) ? ' has-shots' : ''}">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${st.image ? shotImg(st.image, imageSizes) : ''}</li>`).join('')}</ol>
+      <ol class="steps${stepsLayout(a.steps, imageSizes)}">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${st.images.length ? `<div class="shots${st.images.length > 1 ? ' is-many' : ''}">${st.images.map((src) => shotImg(src, imageSizes)).join('')}</div>` : ''}</li>`).join('')}</ol>
       <div class="panel-cta">${ballotBtn}</div>` : '';
 
   return `<section class="award${closed ? ' is-closed' : ''}" id="${key}" style="${colorVars(a)}"
@@ -398,10 +404,13 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .step::before{content:counter(s,decimal-leading-zero);font-family:var(--font-display);font-weight:var(--hw);font-size:40px;line-height:1;color:var(--c)}
 .step p{margin:0}
 /* Screenshots are shown whole, in their own shape. Tall ones stop at a sensible height. */
-.shot{width:auto;height:auto;max-width:100%;max-height:440px;justify-self:start;border-radius:4px;border:1px solid var(--line);background:var(--surface)}
+.shots{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;min-width:0}
+.shot{flex:none;width:auto;height:auto;max-width:100%;max-height:440px;border-radius:4px;border:1px solid var(--line);background:var(--surface)}
+.is-many .shot{max-height:270px} /* several sit side by side where they fit */
+.is-many .is-tall{max-height:400px}
 /* Columns: number, text and screenshot line up across the steps. */
 .has-shots .step{grid-row:span 3;grid-template-rows:subgrid}
-/* A wide screenshot: the steps run down the page, number on the left. */
+/* A wide screenshot, or several in one step: the steps run down the page, number on the left. */
 .steps.is-stacked{grid-template-columns:minmax(0,1fr);gap:28px}
 .is-stacked .step{grid-template-columns:56px minmax(0,1fr);column-gap:16px}
 .is-stacked .step>*{grid-column:2}
@@ -498,7 +507,7 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 .align-center .step{justify-items:center;text-align:center}
 .align-center .is-stacked .step{grid-template-columns:minmax(0,1fr)}
 .align-center .is-stacked .step>*,.align-center .is-stacked .step::before{grid-column:1}
-.align-center .shot{justify-self:center}
+.align-center .shots{justify-content:center}
 .align-center .share .wrap{flex-direction:column;justify-content:center;text-align:center}
 /* Under 24 hours left: the countdown takes the award color */
 .soon-on{display:none}
@@ -518,7 +527,8 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
   .nom .cat{letter-spacing:.08em}
   .nom-badges .badge-img{width:72px}
   .clock strong{font-size:26px}
-  .is-stacked .step .shot{grid-column:1 / -1} /* full width, so its text stays readable */
+  .is-many .is-tall{max-height:340px} /* two phone captures fit side by side */
+  .is-stacked .step .shots{grid-column:1 / -1} /* full width, so its text stays readable */
   .hist-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;padding:12px}
   .hist-thumb{width:56px;height:44px;grid-row:span 2;align-self:center}
   .hist-text{grid-column:2}
