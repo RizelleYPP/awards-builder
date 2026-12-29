@@ -114,15 +114,14 @@ function clientIp(req) {
   return (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
 }
 
-// The picture for a vote page's link preview (X, apps): its share card picture, else the header logo, else the
-// first award's logo. Must be a full public address; library images use their CDN copy (PNG, even for SVG).
+// The picture for a vote page's link preview (X, apps), as a full public address, for renderPage: the 1200 x 630
+// version, or the original while that isn't made. `cardKey` stands for the wide version either way, so the
+// builder's preview shares the same link code as the live page.
 async function cardImageOf(page, base) {
-  const pick = [page.share?.image, page.header?.logo, ...page.awards.map((a) => a.emblem)].find((u) => typeof u === 'string' && u.startsWith('/media/'));
-  if (!pick) return null;
-  const m = assets.MEDIA_RE.exec(pick);
-  const a = m && await assets.get(m[1]).catch(() => null);
-  const u = a?.shareUrl || pick;
-  return /^https?:\/\//.test(u) ? u : base + u;
+  const id = store.sharePicture(page);
+  const card = id && await assets.shareCard(id, page.theme.background).catch(() => null);
+  if (!card) return {};
+  return { cardImage: /^https?:\/\//.test(card.image) ? card.image : base + card.image, cardKey: card.key, cardWide: card.ready };
 }
 
 function baseUrl(req) {
@@ -209,7 +208,7 @@ async function handle(req, res) {
   if (vote && (m === 'GET' || m === 'HEAD')) {
     const page = await store.get(String(decodeSafe(vote[1]) ?? '').toLowerCase());
     if (!page || !page.published) return send(res, 404, notFoundPage(), PUBLIC_HEADERS);
-    return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list(), cardImage: await cardImageOf(page, baseUrl(req)) }), PUBLIC_HEADERS);
+    return send(res, 200, m === 'HEAD' ? '' : renderPage(page, { publicUrl: `${baseUrl(req)}/vote/${page.slug}`, history: await history.list(), ...(await cardImageOf(page, baseUrl(req))) }), PUBLIC_HEADERS);
   }
 
   if (p === '/' && m === 'GET') return redirect(res, '/admin');
@@ -483,7 +482,7 @@ async function apiRoute(req, res, p, m, me, body) {
     catch (e) { return json(res, 200, { error: e.message }); }
     // Served from its own short-lived URL so it runs under the public page's rules, not the admin's.
     const id = crypto.randomBytes(18).toString('hex');
-    previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed, cardImage: await cardImageOf(page, baseUrl(req)) }), exp: Date.now() + 10 * 60 * 1000 });
+    previews.set(id, { html: renderPage(page, { publicUrl: voteBase + page.slug, preview: true, history: await history.list(), forceClosed: !!body.__previewClosed, ...(await cardImageOf(page, baseUrl(req))) }), exp: Date.now() + 10 * 60 * 1000 });
     if (previews.size > 200) previews.delete(previews.keys().next().value);
     return json(res, 200, { url: `/admin/preview/${id}` });
   }
@@ -563,6 +562,11 @@ async function start() {
   await records.initialize(objects);
   await assets.recover();
   await require('./lib/seed').seedIfEmpty();
+  // Pages published before wide share pictures existed get theirs now, one at a time, without holding up the start.
+  server.once('listening', async () => {
+    try { for (const page of await store.all()) await records.write(() => store.prepareShareCard(page)); }
+    catch (error) { console.error('Share pictures check failed:', error.code || error.name); }
+  });
   if (localMode) {
     server.listen(env.port, '127.0.0.1', () => console.log('Local builder: ' + env.baseUrl + '/admin'));
     return;

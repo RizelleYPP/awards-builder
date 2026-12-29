@@ -102,6 +102,7 @@ lib/captcha.js     hCaptcha check on the hosted login
 lib/linkPreview.js safe fetching of other sites (Get text), public addresses only
 lib/siteStyle.js   reads a site's colors, fonts, logo and tab icon (Match a site's look)
 lib/icon.js        recognises site icons, turns .ico into PNG
+lib/shareCard.js   makes the 1200 × 630 share card picture (raise VERSION when its look changes)
 lib/templates.js   the "+ New page" templates
 lib/seed.js        generic example page on first start
 sql/schema.sql     database tables
@@ -163,7 +164,7 @@ The live site already does 1–3 and 5. Keep them true if it moves to another ho
 **Known limits:**
 - Two people editing the *same vote page*: the second save is refused with `409` and `stale: true`, and the builder asks whether to replace the other version (`__replace: true`) or keep it. Changes aren't merged. The shared awards history also refuses a stale save, and asks for a reload.
 - Changing a page's link name breaks the old link: there's no redirect.
-- X keeps a link's card for days. Share with the vote page's **Share on X** or **Copy page link** button so the link carries the current card code. A wide picture (about 1200 × 630) works best.
+- X keeps a link's card for days. Share with the vote page's **Share on X** or **Copy page link** button so the link carries the current card code. The picture is fitted to 1200 × 630 when a published page is saved, and at startup for published pages that don't have one yet. If it can't be made, the log says "Share picture not made" and the original is used.
 - The site is behind Cloudflare. If share cards stop showing, check that `/vote/*` isn't giving link-preview bots such as Twitterbot a challenge (`403` with `cf-mitigated: challenge`). This happened in December 2026.
 - Vote counts aren't tracked: fans vote on each show's own ballot site.
 

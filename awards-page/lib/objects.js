@@ -29,6 +29,16 @@ function shareUrl(asset) {
   const name = filename(asset);
   return useCdn ? 'https://thumbs.paysite.com/' + sharePath(name) : '/media/' + name;
 }
+// Share cards (1200 x 630, see shareCard.js): next to the image they're made from, on the CDN when there is one.
+function cardFile(asset, key) { return `${asset.id}-card-${key}.jpg`; }
+function cardUrl(asset, key) {
+  const name = cardFile(asset, key);
+  return useCdn ? 'https://thumbs.paysite.com/' + prefix + name : '/media/' + name;
+}
+async function putCard(asset, key, bytes) {
+  const name = cardFile(asset, key);
+  return useCdn ? publish(name, bytes, 'image/jpeg') : put(name, bytes, 'image/jpeg');
+}
 async function publish(name, bytes, type) {
   if (!useCdn) return;
   if (type === 'image/svg+xml') {
@@ -66,4 +76,4 @@ async function importFile(name, bytes, asset) {
   await put(name, bytes, asset.type);
   if (hash(await get(name)) !== asset.hash) throw Error('Stored asset checksum mismatch: ' + name);
 }
-module.exports = { filename, put, get, remove, importFile, useCdn, shareUrl, publish };
+module.exports = { filename, put, get, remove, importFile, useCdn, shareUrl, publish, cardFile, cardUrl, putCard };

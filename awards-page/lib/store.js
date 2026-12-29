@@ -53,7 +53,21 @@ async function save(input, oldSlug, owner) {
   page.owner = owner !== undefined ? String(owner || '') : (before?.owner || '');
   page.updatedAt = new Date().toISOString();
   await records.save('pages', page, oldSlug);
+  await prepareShareCard(page);
   return page;
+}
+
+// The library image a page is shared with: its share card picture, else the header logo, else the first award's logo.
+function sharePicture(page) {
+  const pick = [page.share?.image, page.header?.logo, ...page.awards.map((a) => a.emblem)].find((u) => typeof u === 'string' && assets.MEDIA_RE.test(u));
+  return pick ? assets.MEDIA_RE.exec(pick)[1] : null;
+}
+// Makes the page's wide share picture. If that fails, the page is shared with the original picture instead.
+async function prepareShareCard(page) {
+  const id = page.published && sharePicture(page);
+  if (!id) return;
+  try { await assets.makeShareCard(id, page.theme.background); }
+  catch (error) { console.error('Share picture not made:', error.code || error.name, String(error.message).slice(0, 200)); }
 }
 
 async function remove(slug) {
@@ -62,4 +76,4 @@ async function remove(slug) {
   return true;
 }
 
-module.exports = { all, list, get, exists, save, remove };
+module.exports = { all, list, get, exists, save, remove, sharePicture, prepareShareCard };

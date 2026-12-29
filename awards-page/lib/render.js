@@ -189,7 +189,7 @@ function iconTags(icon) {
   const svg = /\.svg$|^data:image\/svg/.test(icon);
   return `<link rel="icon" href="${esc(icon)}"${svg ? ' type="image/svg+xml"' : ''}>${svg ? '' : `\n<link rel="apple-touch-icon" href="${esc(icon)}">`}`;
 }
-function shareTags(page, { title, publicUrl, cardImage }) {
+function shareTags(page, { title, publicUrl, cardImage, cardWide }) {
   const s = page.share || {};
   const cardTitle = s.cardTitle || s.title || title, cardText = s.cardText || s.blurb || page.hero.subtitle || '';
   return [
@@ -199,6 +199,7 @@ function shareTags(page, { title, publicUrl, cardImage }) {
     `<meta property="og:title" content="${esc(cardTitle)}">`,
     `<meta property="og:description" content="${esc(cardText)}">`,
     cardImage ? `<meta property="og:image" content="${esc(cardImage)}">` : '',
+    cardWide ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">' : '',
     `<meta name="twitter:card" content="${cardImage ? 'summary_large_image' : 'summary'}">`,
     `<meta name="twitter:title" content="${esc(cardTitle)}">`,
     `<meta name="twitter:description" content="${esc(cardText)}">`,
@@ -206,7 +207,7 @@ function shareTags(page, { title, publicUrl, cardImage }) {
   ].filter(Boolean).join('\n');
 }
 
-function renderPage(page, { publicUrl = '', preview = false, history = [], forceClosed = false, cardImage = null } = {}) {
+function renderPage(page, { publicUrl = '', preview = false, history = [], forceClosed = false, cardImage = null, cardKey = '', cardWide = false } = {}) {
   const { theme: t, header: h, hero, share: s } = page;
   // After an award's deadline passes, everything about voting for it is removed (unless the page is set to keep it).
   // When every award has closed, the page shows only the awards history. forceClosed: builder's "preview after voting closes".
@@ -233,7 +234,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   // link carries a short code of the card (title, text, picture), so a changed card is a new link
   // that X reads afresh. The code changes nothing on the page. The builder preview gets the same
   // code, so sharing from the preview works too.
-  const cardCode = crypto.createHash('sha1').update(JSON.stringify([s.cardTitle, s.cardText, s.title, s.blurb, cardImage])).digest('hex').slice(0, 6);
+  const cardCode = crypto.createHash('sha1').update(JSON.stringify([s.cardTitle, s.cardText, s.title, s.blurb, cardKey || cardImage])).digest('hex').slice(0, 6);
   const shareUrl = s.url || (publicUrl ? `${publicUrl}?c=${cardCode}` : publicUrl);
   // X post: the post text, then "View our nominations here" (editable), then the link (X adds it last).
   const postText = [s.text, s.linkText || 'View our nominations here'].filter(Boolean).join('\n\n');
@@ -283,7 +284,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 ${iconTags(page.meta.favicon)}
-${preview ? '' : shareTags(page, { title, publicUrl, cardImage })}
+${preview ? '' : shareTags(page, { title, publicUrl, cardImage, cardWide })}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="${esc(fontsUrl(d))}" rel="stylesheet">

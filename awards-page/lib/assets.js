@@ -3,6 +3,7 @@
 const records = require('./records');
 const objects = require('./objects');
 const crypto = require('crypto');
+const { makeCard, cardKey } = require('./shareCard');
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ASSETS = 1000;
@@ -15,7 +16,7 @@ const DATA_RE = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,([A-Za-z0-
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 
 const urlOf = (a) => `/media/${a.id}.${a.ext}`;
-const pub = ({ cdnPublished, ...asset }) => ({ ...asset, url: urlOf(asset), shareUrl: objects.shareUrl(asset) });
+const pub = ({ cdnPublished, cards, ...asset }) => ({ ...asset, url: urlOf(asset), shareUrl: objects.shareUrl(asset) });
 
 // The file really is the image type it claims (checked by its first bytes, not its name).
 function sniff(buf, type) {
@@ -117,6 +118,7 @@ async function remove(id) {
   const a = await records.get('assets', id);
   if (!a) throw bad('Image not found.', 404);
   await records.save('assets', { ...a, pending: 'delete' }, id);
+  for (const key of a.cards || []) await objects.remove(objects.cardFile(a, key));
   await objects.remove(objects.filename(a));
   await records.remove('assets', id);
 }
@@ -133,7 +135,31 @@ async function recover() {
     }
   }
 }
+// The wide share picture for a library image on a page with this background color: { key, image, ready }.
+// `image` is the original until the wide one has been made.
+async function shareCard(id, background) {
+  const a = await records.get('assets', id);
+  if (!a || a.pending) return null;
+  const key = cardKey(a, background), ready = (a.cards || []).includes(key);
+  return { key: `${a.id}-${key}`, image: ready ? objects.cardUrl(a, key) : objects.shareUrl(a), ready };
+}
+// Makes it if it isn't there yet. Runs in the write queue, like every change to the library.
+async function makeShareCard(id, background) {
+  const a = await records.get('assets', id);
+  if (!a || a.pending) return;
+  const key = cardKey(a, background);
+  if ((a.cards || []).includes(key)) return;
+  await objects.putCard(a, key, await makeCard(await objects.get(objects.filename(a)), a, background));
+  await records.save('assets', { ...a, cards: [...(a.cards || []), key] }, id);
+}
 async function file(name, head) {
+  const card = /^([a-f0-9]{16})-card-([a-f0-9]{1,8})\.jpg$/.exec(name);
+  if (card) {
+    const a = await records.get('assets', card[1]);
+    if (!a || a.pending || objects.useCdn || !(a.cards || []).includes(card[2])) return null;
+    const body = await objects.get(name);
+    return { body: head ? '' : body, type: 'image/jpeg', size: body.length };
+  }
   const m = MEDIA_RE.exec('/media/' + name);
   if (!m) return null;
   const a = await get(m[1]);
@@ -155,4 +181,4 @@ function usage(pages, historyEntries) {
   return out;
 }
 
-module.exports = { storeImages, recover, list, get, add, update, remove, file, usage, FOLDERS, MEDIA_RE, DATA_RE, MAX_BYTES };
+module.exports = { storeImages, recover, list, get, add, update, remove, file, usage, shareCard, makeShareCard, FOLDERS, MEDIA_RE, DATA_RE, MAX_BYTES };

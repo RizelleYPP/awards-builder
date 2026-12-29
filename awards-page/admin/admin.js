@@ -238,7 +238,7 @@ const SECTIONS = [
     ['share.url', 'Link to share', 'url', { defaultValue: thisVoteLink, help: 'This vote page\'s link, unless you change it to share a different page.' }],
     ['share.cardTitle', 'Share card title', 'text', { help: 'The link preview when this page is shared on X or in apps. "Get text" copies the site\'s own card here. Empty: the heading above, or the page title.' }],
     ['share.cardText', 'Share card text', 'textarea', { help: 'Empty: the line above, or the page intro.' }],
-    ['share.image', 'Share card picture (OG image)', 'image', { help: 'Shown when the link is shared on X or in apps. A wide picture works best, about 1200 × 630; taller ones may be cropped. "Get text" copies the site\'s card picture. Without one, the header logo or award logo is used.' }],
+    ['share.image', 'Share card picture (OG image)', 'image', { help: 'Shown when the link is shared on X or in apps. Any shape works: when you save a published page, it\'s fitted to X\'s wide card (1200 × 630), and tall pictures are shown whole. "Get text" copies the site\'s card picture. Without one, the header logo or award logo is used.' }],
   ] },
 
   { tab: 'design', title: 'Match a site\'s look', open: true, kind: 'site-style',
