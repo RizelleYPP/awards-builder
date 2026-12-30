@@ -104,3 +104,11 @@ test('screenshots chosen for a nomination share a labelled row', () => {
   assert.match(groups[0], /Couple &lt;b&gt;<\/span><strong>A &amp; B<\/strong>.*--h:338px.*--r:1\.222.*1111.*--r:0\.750.*3333/);
   assert.match(groups[1], /Creator<\/span><strong>C<\/strong><\/p><div class="shots"><img class="shot" src="\/media\/2222.*<div class="shots"><img class="shot" src="\/media\/4444/);
 });
+
+test('the ballot button says "Cast your vote", whatever the award is called', () => {
+  const page = validate(defaults('my-page'));
+  page.awards[0].name = 'AVN';
+  page.awards[0].ballotUrl = 'https://example.com/ballot';
+  const labels = [...renderPage(page).matchAll(/<a class="btn btn-solid open-only"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+  assert.ok(labels.length && labels.every((t) => t === 'Cast your vote'), labels.join());
+});

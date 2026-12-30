@@ -205,7 +205,7 @@ const SECTIONS = [
   // Their paths are relative to that award.
   { tab: 'content', award: true, title: 'Award details', open: true, fields: [
     ['fullName', 'Full award name', 'text', { help: 'Shown as the title of the award section.' }],
-    ['row2', [['name', 'Short name', 'text', { help: 'On buttons: "Cast your ___ vote".' }], ['year', 'Year', 'text']], { cls: 'wide-first' }],
+    ['row2', [['name', 'Short name', 'text', { help: 'On the award\'s button and in "How to vote on ___".' }], ['year', 'Year', 'text']], { cls: 'wide-first' }],
     ['ballotUrl', 'Official ballot link', 'url'],
     ['deadline', 'Voting closes', 'datetime', { help: 'Leave empty to hide the countdown.' }],
     ['timeZone', 'Time zone', 'timezone'],

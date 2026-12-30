@@ -108,7 +108,7 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
   const deadline = deadlineInstant(a.deadline, a.timeZone);
   const closed = deadline && deadline <= new Date();
   const showSteps = a.showSteps !== false && a.steps.length > 0;
-  const ballotBtn = `<a class="btn btn-solid open-only" href="${esc(a.ballotUrl)}" target="_blank" rel="noopener">Cast your ${esc(a.name)} vote</a>`
+  const ballotBtn = `<a class="btn btn-solid open-only" href="${esc(a.ballotUrl)}" target="_blank" rel="noopener" aria-label="Cast your vote: ${esc(a.name)}">Cast your vote</a>`
     + `<span class="btn btn-solid btn-off closed-only" aria-disabled="true">Voting closed</span>`;
 
   // "Next to each award": a badge sits in every nomination row it's ticked for ("awardId:nominationId").
