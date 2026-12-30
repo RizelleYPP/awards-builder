@@ -83,11 +83,24 @@ function badgeSlider(badges) {
 
 // How-to-vote screenshots. `sizes` has each library image's width and height, so the page keeps its place while they load.
 const isWideShot = (src, sizes) => { const z = sizes[src]; return !!z && z.width >= 480 && z.width / z.height >= 1.9; };
-const shotImg = (src, sizes) => `<img class="shot${sizes[src]?.height > sizes[src]?.width ? ' is-tall' : ''}" src="${esc(src)}" alt=""${sizes[src] ? ` width="${sizes[src].width}" height="${sizes[src].height}"` : ''}>`;
+const shotImg = (src, sizes, ratio = '') => `<img class="shot${sizes[src]?.height > sizes[src]?.width ? ' is-tall' : ''}${ratio ? ' is-even' : ''}"${ratio ? ` style="--r:${ratio}"` : ''} src="${esc(src)}" alt=""${sizes[src] ? ` width="${sizes[src].width}" height="${sizes[src].height}"` : ''}>`;
 
-// Steps sit in columns, unless a step has a wide screenshot or several: then they run down the page.
+// A step's screenshots. Those chosen for a nomination share a row under its category and nominee, all at one height.
+function stepShots(images, nominations, sizes) {
+  const groups = new Map(); // in the order each nomination first appears; '' = the ones not tied to a nomination
+  for (const { src, nom } of images) groups.set(nom, [...(groups.get(nom) || []), src]);
+  return [...groups].map(([id, srcs]) => {
+    const n = nominations.find((x) => x.id === id);
+    if (!n) return `<div class="shots${srcs.length > 1 ? ' is-many' : ''}">${srcs.map((src) => shotImg(src, sizes)).join('')}</div>`;
+    const even = srcs.filter((src) => sizes[src] && !isWideShot(src, sizes)); // a wide one keeps a line to itself
+    const height = Math.round(Math.min(340, Math.max(160, 1.25 * Math.min(...even.map((src) => sizes[src].height))))); // small captures aren't blown up
+    return `<div class="shot-group">${n.category || n.nominee ? `<p class="shot-for">${n.category ? `<span class="shot-cat">${esc(n.category)}</span>` : ''}${n.nominee ? `<strong>${esc(n.nominee)}</strong>` : ''}</p>` : ''}<div class="shots"${even.length ? ` style="--h:${height}px"` : ''}>${
+      srcs.map((src) => shotImg(src, sizes, even.includes(src) ? (sizes[src].width / sizes[src].height).toFixed(3) : '')).join('')}</div></div>`;
+  }).join('');
+}
+// Steps sit in columns, unless a step has a wide screenshot, several, or one for a nomination: then they run down the page.
 function stepsLayout(steps, sizes) {
-  if (steps.some((st) => st.images.length > 1 || st.images.some((src) => isWideShot(src, sizes)))) return ' is-stacked';
+  if (steps.some((st) => st.images.length > 1 || st.images.some((x) => x.nom || isWideShot(x.src, sizes)))) return ' is-stacked';
   return steps.some((st) => st.images.length) ? ' has-shots' : '';
 }
 
@@ -111,7 +124,7 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
 
   const steps = showSteps ? `<div class="eyebrow">Step by step</div>
       <h3 class="how-h">How to vote on ${esc(a.name)}</h3>
-      <ol class="steps${stepsLayout(a.steps, imageSizes)}">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${st.images.length ? `<div class="shots${st.images.length > 1 ? ' is-many' : ''}">${st.images.map((src) => shotImg(src, imageSizes)).join('')}</div>` : ''}</li>`).join('')}</ol>
+      <ol class="steps${stepsLayout(a.steps, imageSizes)}">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${stepShots(st.images, a.nominations, imageSizes)}</li>`).join('')}</ol>
       <div class="panel-cta">${ballotBtn}</div>` : '';
 
   return `<section class="award${closed ? ' is-closed' : ''}" id="${key}" style="${colorVars(a)}"
@@ -408,6 +421,12 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .shot{flex:none;width:auto;height:auto;max-width:100%;max-height:440px;border-radius:4px;border:1px solid var(--line);background:var(--surface)}
 .is-many .shot{max-height:270px} /* several sit side by side where they fit */
 .is-many .is-tall{max-height:400px}
+/* One nomination's screenshots: as wide as their shapes, so all in a row are equally tall; they wrap before getting tiny. */
+.shot-group{display:grid;gap:10px;min-width:0}
+.shot-group+.shot-group,.shots+.shot-group,.shot-group+.shots{margin-top:12px}
+.shot-for{display:grid;gap:2px}
+.shot-cat{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--c)}
+.shot-group .is-even{flex:var(--r) 1 calc(var(--r)*150px);min-width:0;max-width:calc(var(--r)*var(--h));max-height:none}
 /* Columns: number, text and screenshot line up across the steps. */
 .has-shots .step{grid-row:span 3;grid-template-rows:subgrid}
 /* A wide screenshot, or several in one step: the steps run down the page, number on the left. */
@@ -528,7 +547,7 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
   .nom-badges .badge-img{width:72px}
   .clock strong{font-size:26px}
   .is-many .is-tall{max-height:340px} /* two phone captures fit side by side */
-  .is-stacked .step .shots{grid-column:1 / -1} /* full width, so its text stays readable */
+  .is-stacked .step .shots,.is-stacked .step .shot-group{grid-column:1 / -1} /* full width, so its text stays readable */
   .hist-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 12px;padding:12px}
   .hist-thumb{width:56px;height:44px;grid-row:span 2;align-self:center}
   .hist-text{grid-column:2}

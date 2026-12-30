@@ -8,7 +8,7 @@ const MEDIA_RE = /^\/media\/[a-f0-9]{16}\.(?:png|jpg|webp|gif|svg)$/; // an imag
 const AWARD_ID_RE = /^[a-z0-9]{1,24}$/;
 const TARGET_RE = /^[a-z0-9]{1,24}:[a-z0-9]{1,24}$/; // "awardId:nominationId"
 const LOCAL_DT_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
-const MAX_STEP_IMAGES = 6; // screenshots under one how-to-vote step
+const MAX_STEP_IMAGES = 12; // screenshots under one how-to-vote step
 const MAX_IMAGE_CHARS = 2_800_000; // about 2 MB of image once decoded
 
 // Google Fonts offered in the Design tab. `weights` = weights that exist for the font
@@ -217,10 +217,12 @@ function migrate(p) {
       nomIds.add(nid);
       return { ...n, id: nid };
     });
-    // Steps held one screenshot (image) before they could hold several (images).
+    // A step's screenshots: [{ src, nom }], nom = the nomination it is for ('' = none).
+    // Steps used to hold one address (image), then a list of addresses (images).
     const steps = (Array.isArray(a?.steps) ? a.steps : []).map((st) => {
       const { image: one, ...rest } = st || {};
-      return { ...rest, images: Array.isArray(rest.images) ? rest.images : one ? [one] : [] };
+      const images = Array.isArray(rest.images) ? rest.images : one ? [one] : [];
+      return { ...rest, images: images.filter(Boolean).map((x) => (typeof x === 'string' ? { src: x, nom: '' } : x)) };
     });
     return { ...a, id, nominations, steps, showSteps: a?.showSteps !== false };
   });
@@ -314,7 +316,7 @@ function validateAward(a, i, many) {
     showSteps: a.showSteps !== false,
     steps: steps.map((st, j) => ({
       text: str(st?.text, 400, L(`Step ${j + 1}`)),
-      images: st.images.map((v) => image(v, L(`Step ${j + 1} screenshot`))).filter(Boolean),
+      images: st.images.map((x) => ({ src: image(x.src, L(`Step ${j + 1} screenshot`)), nom: noms.some((n) => n.id === x.nom) ? x.nom : '' })).filter((x) => x.src),
     })),
   };
 }

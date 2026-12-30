@@ -69,7 +69,7 @@ test('how-to-vote screenshots keep their shape, sit under the text, and wide one
   const page = validate(defaults('my-page'));
   const wide = '/media/0123456789abcdef.png', tall = '/media/fedcba9876543210.png';
   page.awards[0].showSteps = true;
-  page.awards[0].steps = [{ text: 'One', images: [] }, { text: 'Two', images: [wide] }, { text: 'Three', images: [tall] }];
+  page.awards[0].steps = [{ text: 'One', images: [] }, { text: 'Two', images: [{ src: wide }] }, { text: 'Three', images: [{ src: tall }] }];
   const html = renderPage(page, { imageSizes: { [wide]: { width: 785, height: 339 }, [tall]: { width: 390, height: 844 } } });
   assert.match(html, /<ol class="steps is-stacked"><li class="step"><p>One/);
   assert.match(html, /<li class="step"><p>Two<\/p><div class="shots"><img class="shot" src="[^"]+" alt="" width="785" height="339"><\/div>/);
@@ -82,11 +82,25 @@ test('a step holds several screenshots, and pages from before keep their one', (
   page.awards[0].showSteps = true;
   page.awards[0].steps = [{ text: 'Old', image: one }, { text: 'Old, none', image: null }, { text: 'New', images: [two, null, one] }];
   const saved = validate(page);
-  assert.deepEqual(saved.awards[0].steps, [{ text: 'Old', images: [one] }, { text: 'Old, none', images: [] }, { text: 'New', images: [two, one] }]);
+  assert.deepEqual(saved.awards[0].steps, [{ text: 'Old', images: [{ src: one, nom: '' }] }, { text: 'Old, none', images: [] }, { text: 'New', images: [{ src: two, nom: '' }, { src: one, nom: '' }] }]);
   assert.deepEqual(validate(saved).awards[0].steps, saved.awards[0].steps);
   assert.match(renderPage(saved), /<ol class="steps is-stacked">.*<div class="shots is-many"><img class="shot" src="\/media\/fedc[^>]*><img class="shot" src="\/media\/0123/);
-  page.awards[0].steps = [{ text: '', images: Array(7).fill(one) }];
-  assert.throws(() => validate(page), /up to 6/);
+  page.awards[0].steps = [{ text: '', images: Array(13).fill(one) }];
+  assert.throws(() => validate(page), /up to 12/);
   page.awards[0].steps = [null, { text: '', images: ['javascript:alert(1)'] }];
   assert.throws(() => validate(page), /Step 2 screenshot/);
+});
+
+test('screenshots chosen for a nomination share a labelled row', () => {
+  const page = defaults('my-page'), src = (n) => `/media/${String(n).repeat(16)}.png`;
+  page.awards[0].showSteps = true;
+  page.awards[0].nominations = [{ id: 'n1', category: 'Couple <b>', nominee: 'A & B' }, { id: 'n2', category: 'Creator', nominee: 'C' }];
+  page.awards[0].steps = [{ text: 'Pick', images: [{ src: src(1), nom: 'n1' }, { src: src(2), nom: 'n2' }, { src: src(3), nom: 'n1' }, { src: src(4), nom: 'gone' }] }];
+  const saved = validate(page);
+  assert.deepEqual(saved.awards[0].steps[0].images.map((x) => x.nom), ['n1', 'n2', 'n1', '']); // a deleted nomination is let go
+  const html = renderPage(saved, { imageSizes: { [src(1)]: { width: 330, height: 270 }, [src(3)]: { width: 300, height: 400 }, [src(2)]: { width: 900, height: 200 } } });
+  const steps = /<ol class="steps is-stacked">.*<\/ol>/.exec(html)[0], groups = steps.split('<div class="shot-group">').slice(1);
+  assert.equal(groups.length, 2);
+  assert.match(groups[0], /Couple &lt;b&gt;<\/span><strong>A &amp; B<\/strong>.*--h:338px.*--r:1\.222.*1111.*--r:0\.750.*3333/);
+  assert.match(groups[1], /Creator<\/span><strong>C<\/strong><\/p><div class="shots"><img class="shot" src="\/media\/2222.*<div class="shots"><img class="shot" src="\/media\/4444/);
 });

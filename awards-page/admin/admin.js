@@ -222,7 +222,7 @@ const SECTIONS = [
     help: 'Wrap words in **double stars** to make them bold.',
     toggle: ['showSteps', 'Show the "Step by step" section', 'toggle', { help: 'When off, the steps are hidden from the vote page.', rerender: true }],
     blank: () => ({ text: '', images: [] }),
-    itemFields: [['text', 'Instructions', 'textarea'], ['images', 'Screenshots (optional)', 'images', { max: 6 }]] },
+    itemFields: [['text', 'Instructions', 'textarea'], ['images', 'Screenshots (optional)', 'images', { max: 12 }]] },
   { tab: 'history', title: 'Awards history', kind: 'history', open: true,
     status: (p) => { const hd = p.historyDisplay || {}; return hd.show || hd.showWinners ? 'On' : ['Off', 'off']; },
     help: 'Show past and recent results from the shared Awards history. They stay on the page after voting closes.' },
@@ -525,6 +525,7 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
     }
     case 'images': { // several images in order, e.g. a step's screenshots
       const list = val || [], folder = folderFor(fullPath);
+      const noms = state.page.awards[state.awardIdx]?.nominations || [];
       const now = () => getPath(obj, path) || []; // read again after an upload: the list may have changed meanwhile
       const save = (next) => set(next.slice(0, extra.max), { rerender: true });
       const move = (i, d) => { const next = [...now()]; const [x] = next.splice(i, 1); next.splice(i + d, 0, x); save(next); };
@@ -532,17 +533,24 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
       const left = extra.max - list.length;
       return h('div', { class: 'field' },
         h('span', { class: 'field-label', id }, label),
-        list.map((src, i) => h('div', { class: 'img-field' },
+        list.map(({ src, nom }, i) => [h('div', { class: 'img-field' },
           h('div', { class: 'thumb' }, h('img', { src, alt: `Screenshot ${i + 1}` })),
           h('button', { class: 'btn btn-sm', type: 'button', 'aria-label': `Replace screenshot ${i + 1}`, onclick: async () => {
             const files = await chooseFiles();
             if (!files.length) return;
             const [a] = await uploadAssets(files, folder);
-            if (a) save(now().map((x, k) => (k === i ? a.url : x)));
+            if (a) save(now().map((x, k) => (k === i ? { ...x, src: a.url } : x)));
           } }, 'Replace'),
           list.length > 1 ? btn(`up-${i}`, '↑', `Move screenshot ${i + 1} up`, () => move(i, -1), i === 0) : null,
           list.length > 1 ? btn(`down-${i}`, '↓', `Move screenshot ${i + 1} down`, () => move(i, 1), i === list.length - 1) : null,
-          btn(`remove-${i}`, '✕', `Remove screenshot ${i + 1}`, () => save(now().filter((_, k) => k !== i))))),
+          btn(`remove-${i}`, '✕', `Remove screenshot ${i + 1}`, () => save(now().filter((_, k) => k !== i)))),
+          noms.length > 1 || noms.some((n) => n.id === nom)
+            ? h('select', { id: `${id}-nom-${i}`, class: 'shot-nom', 'aria-label': `Which nomination is screenshot ${i + 1} for?`,
+                onchange: (e) => save(now().map((x, k) => (k === i ? { ...x, nom: e.target.value } : x))) },
+              h('option', { value: '' }, 'Not for one nomination'),
+              noms.map((n, k) => h('option', { value: n.id, selected: n.id === nom, 'data-nom-name': n.id }, nomName(n, k))))
+            : null]),
+        noms.length > 1 && list.length ? h('small', {}, 'Choose the nomination each screenshot is for, and the page puts them in one row under its category and nominee.') : null,
         left > 0 ? h('div', { class: 'img-field' },
           list.length ? null : h('div', { class: 'thumb' }, 'None'),
           h('button', { class: 'btn btn-sm', type: 'button', title: 'You can choose several files at once', onclick: async () => {
@@ -550,12 +558,12 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
             if (!files.length) return;
             const room = extra.max - now().length;
             const added = await uploadAssets(files.slice(0, room), folder);
-            if (added.length) save([...now(), ...added.map((a) => a.url)]);
+            if (added.length) save([...now(), ...added.map((a) => ({ src: a.url, nom: '' }))]);
             if (files.length > room) toast(`A step holds up to ${extra.max} screenshots, so only the first ${room} were added.`, true);
           } }, list.length ? '+ Add screenshots' : 'Upload'),
           h('button', { class: 'btn btn-sm btn-quiet', type: 'button', title: 'Pick an image already in the library', onclick: async () => {
             const url = await pickAsset({ folder, title: 'Choose a screenshot' });
-            if (url) save([...now(), url]);
+            if (url) save([...now(), { src: url, nom: '' }]);
           } }, 'Library')) : h('small', {}, `That's the most one step can hold (${extra.max}).`));
     }
   }
@@ -575,6 +583,10 @@ function buildFields(fields, obj = state.page, prefix = '') {
 
 // Live labels: section summaries ("3", "Off") and list item titles follow the form without a full re-render.
 function refreshLabels() {
+  document.querySelectorAll('[data-nom-name]').forEach((el) => {
+    const noms = state.page.awards[state.awardIdx]?.nominations || [], i = noms.findIndex((n) => n.id === el.dataset.nomName);
+    if (i >= 0) el.textContent = nomName(noms[i], i);
+  });
   document.querySelectorAll('[data-sec-status]').forEach((el) => {
     const sec = SECTIONS.find((s) => s.title === el.dataset.secStatus);
     if (!sec?.status) return;
@@ -596,6 +608,9 @@ function refreshLabels() {
     el.textContent = item && title ? title(item) || '' : '';
   });
 }
+
+// A nomination's name in a menu.
+const nomName = (n, i) => [n.category, n.nominee].filter(Boolean).join(': ') || `Nomination ${i + 1}`;
 
 const hasContent = (item) => Object.entries(item || {}).some(([k, v]) => k !== 'id' && v !== '' && v != null && v !== false && !(Array.isArray(v) && !v.length));
 

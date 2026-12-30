@@ -127,7 +127,7 @@ async function cardImageOf(page, base) {
 // Width and height of the page's how-to-vote screenshots, by address, for the steps' layout.
 async function stepImageSizes(page) {
   const sizes = {};
-  const shots = page.awards.filter((a) => a.showSteps !== false).flatMap((a) => a.steps.flatMap((s) => s.images));
+  const shots = page.awards.filter((a) => a.showSteps !== false).flatMap((a) => a.steps.flatMap((s) => s.images.map((x) => x.src)));
   await Promise.all([...new Set(shots)].map(async (src) => {
     const m = assets.MEDIA_RE.exec(src || '');
     const a = m && await assets.get(m[1]).catch(() => null);
