@@ -508,7 +508,7 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
         h('input', { id, type: 'checkbox', checked: !!val, onchange: (e) => set(e.target.checked, { rerender: !!extra.rerender }) }),
         h('span', {}, label, extra.help ? h('small', {}, extra.help) : null));
     case 'color': {
-      const text = h('input', { id: id + '-hex', type: 'text', value: val || '', maxlength: 7, spellcheck: false });
+      const text = h('input', { id: id + '-hex', type: 'text', 'aria-label': `${label}, color code`, value: val || '', maxlength: 7, spellcheck: false });
       const pick = h('input', { id, type: 'color', value: /^#[0-9a-f]{6}$/i.test(val) ? val : '#000000', 'aria-label': label });
       pick.addEventListener('input', () => { text.value = pick.value.toUpperCase(); set(text.value); });
       text.addEventListener('input', () => {
@@ -1629,16 +1629,16 @@ function historyControls() {
     h('div', { class: 'sub-head' }, 'When voting closes'),
     buildFields([
       ['historyDisplay.afterClose', 'After the deadline', 'choice', { rerender: true,
-        options: [['history', 'Show only awards history'], ['keep', 'Keep the page']],
-        help: hd.afterClose === 'keep'
-          ? 'The page stays as it is, with "Voting closed" in place of the vote buttons.'
-          : 'Everything about voting for a closed award is removed. Once all awards have closed, the page shows only the message below, Winning scenes and Our awards.' }],
-      ['historyDisplay.closedTitle', 'Title once voting has closed', 'text', { when: () => hd.afterClose !== 'keep' }],
-      ['historyDisplay.closedMessage', 'Message once voting has closed', 'textarea', { when: () => hd.afterClose !== 'keep' }],
+        options: [['keep', 'Keep the page'], ['only-history', 'Show only awards history']],
+        help: hd.afterClose === 'only-history'
+          ? 'Everything about voting for a closed award is removed. Once all awards have closed, the page shows only "Voting has closed" and the awards history lists you turned on above, or Our awards if none is on.'
+          : 'The page stays up, with "Voting closed" in place of the vote buttons and without the how-to-vote steps. Once all awards have closed, the title and message below replace the headline and intro.' }],
+      ['historyDisplay.closedTitle', 'Title once voting has closed', 'text', { when: () => hd.afterClose !== 'only-history' }],
+      ['historyDisplay.closedMessage', 'Message once voting has closed', 'textarea', { when: () => hd.afterClose !== 'only-history' }],
     ]),
-    hd.afterClose !== 'keep' ? h('label', { class: 'toggle' },
+    h('label', { class: 'toggle' },
       h('input', { id: 'preview-closed', type: 'checkbox', checked: !!state.previewClosed, onchange: (ev) => { state.previewClosed = ev.target.checked; refreshPreview(); } }),
-      h('span', {}, 'Preview after voting closes', h('small', {}, 'Only changes the preview on the right, not the live page.'))) : null,
+      h('span', {}, 'Preview after voting closes', h('small', {}, 'Only changes the preview on the right, not the live page.'))),
     hd.show || hd.showWinners ? buildFields([
       ['historyDisplay.hideCurrent', 'Hide this page\u2019s nominations in Our awards while voting is open', 'toggle', { rerender: true,
         help: 'They are already shown in the award\u2019s own box, so Our awards and Winning scenes leave them out until that award\u2019s voting closes.' }],

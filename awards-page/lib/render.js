@@ -104,9 +104,9 @@ function stepsLayout(steps, sizes) {
   return steps.some((st) => st.images.length) ? ' has-shots' : '';
 }
 
-function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {}, countdownFirst = false }) {
+function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {}, countdownFirst = false, forceClosed = false }) {
   const deadline = deadlineInstant(a.deadline, a.timeZone);
-  const closed = deadline && deadline <= new Date();
+  const closed = forceClosed || (deadline && deadline <= new Date());
   const showSteps = a.showSteps !== false && a.steps.length > 0;
   const closedBtn = '<span class="btn btn-solid btn-off closed-only" aria-disabled="true">Voting closed</span>';
   const ballotBtn = `<a class="btn btn-solid open-only" href="${esc(a.ballotUrl)}" target="_blank" rel="noopener" aria-label="Cast your vote: ${esc(a.name)}">Cast your vote</a>`
@@ -126,13 +126,14 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
           }).join('')}</ul>
         </div>` : '';
 
-  const steps = showSteps ? `<div class="eyebrow">Step by step</div>
-      <h3 class="how-h">How to vote on ${esc(a.name)}</h3>
-      <ol class="steps${stepsLayout(a.steps, imageSizes)}">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${stepShots(st.images, a.nominations, imageSizes)}</li>`).join('')}</ol>
-      <div class="panel-cta">${ballotBtn}</div>` : '';
+  // Hidden once voting closes (open-only), also on a page that's already open.
+  const steps = showSteps ? `<div class="eyebrow open-only">Step by step</div>
+      <h3 class="how-h open-only">How to vote on ${esc(a.name)}</h3>
+      <ol class="steps${stepsLayout(a.steps, imageSizes)} open-only">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${stepShots(st.images, a.nominations, imageSizes)}</li>`).join('')}</ol>
+      <div class="panel-cta open-only">${ballotBtn}</div>` : '';
 
   const countdown = `<div class="card countdown">
-        <div class="eyebrow"><span class="open-only"><span class="soon-off">Time left to vote</span><span class="soon-on">Last day to vote</span></span><span class="closed-only txt">Thank you for voting</span></div>
+        <div class="eyebrow"><span class="open-only">${deadline ? '<span class="soon-off">Time left to vote</span><span class="soon-on">Last day to vote</span>' : 'Voting is open'}</span><span class="closed-only txt">Thank you for voting</span></div>
         ${deadline ? `<div class="clock" role="timer" aria-label="Time left to vote" data-deadline="${deadline.toISOString()}">
           <div><strong>--</strong><small>Days</small></div><div><strong>--</strong><small>Hours</small></div>
           <div><strong>--</strong><small>Min</small></div><div><strong>--</strong><small>Sec</small></div></div>
@@ -237,10 +238,11 @@ function shareTags(page, { title, publicUrl, cardImage, cardWide }) {
 
 function renderPage(page, { publicUrl = '', preview = false, history = [], forceClosed = false, cardImage = null, cardKey = '', cardWide = false, imageSizes = {} } = {}) {
   const { theme: t, header: h, hero, share: s } = page;
-  // After an award's deadline passes, everything about voting for it is removed (unless the page is set to keep it).
-  // When every award has closed, the page shows only the awards history. forceClosed: builder's "preview after voting closes".
+  // After an award's deadline passes it stays, marked "Voting closed"; once every award has closed, the page's closing
+  // title and message replace the headline and intro. Pages set to "only awards history" drop closed awards instead, and
+  // end up with just that history. forceClosed: builder's "preview after voting closes".
   const hd = page.historyDisplay || {};
-  const hideClosed = hd.afterClose !== 'keep';
+  const hideClosed = hd.afterClose === 'only-history';
   const now = new Date();
   const isClosed = (a) => { const dl = deadlineInstant(a.deadline, a.timeZone); return forceClosed || (!!dl && dl <= now); };
   const awards = hideClosed ? page.awards.filter((a) => !isClosed(a)) : page.awards;
@@ -252,6 +254,10 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
     const onPage = new Set(awards.flatMap((a) => (a.nominations || []).map((n) => key({ year: a.year, show: a.fullName || a.name, category: n.category, title: n.nominee }))));
     hist = hist.filter((e) => !onPage.has(key(e)));
   }
+  const keptClosed = !hideClosed && awards.every(isClosed);
+  const heroTitle = keptClosed ? hd.closedTitle || 'Voting has closed' : hero.title, heroText = keptClosed ? hd.closedMessage : hero.subtitle;
+  // The history lists for a page that shows only those: the ones it has turned on, else "Our awards".
+  const onlyHistory = historyOnly ? winnersSection(page, hist) + historySection(page, hist, { force: !hd.showWinners }) : '';
   const d = designOf(page);
   const many = awards.length > 1;
   const tabs = many && d.multi === 'tabs';
@@ -297,7 +303,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const topRow = placement === 'top' && pageBadges.length ? `<div class="badges-top" role="region" aria-label="Award badges">${badgeSlider(pageBadges)}</div>` : '';
   const footerRow = placement === 'footer' && pageBadges.length ? `<section class="badges badges-footer" aria-label="Award badges"><div class="wrap">${badgeSlider(pageBadges)}</div></section>` : '';
 
-  const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i > 0, labelledByTab: tabs, badges: badgesFor(a, i), imageSizes, countdownFirst: ['left', 'top'].includes(d.countdownPosition) })).join('\n');
+  const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i > 0, labelledByTab: tabs, badges: badgesFor(a, i), imageSizes, forceClosed, countdownFirst: ['left', 'top'].includes(d.countdownPosition) })).join('\n');
 
   const shareStrip = !s.show ? '' : `<section class="share" aria-labelledby="share-h"><div class="wrap">
       <div><h2 id="share-h">${esc(s.title || 'Voted? Tell your followers')}</h2><p>${esc(s.blurb || `Every share sends more fans to ${many ? 'the ballots' : 'the ballot'}.`)}</p></div>
@@ -332,7 +338,7 @@ ${preview ? '' : shareTags(page, { title, publicUrl, cardImage, cardWide })}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--bg);color:var(--text);font:16px/1.55 var(--font-body);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{overflow-wrap:break-word;background:var(--bg);color:var(--text);font:16px/1.55 var(--font-body);padding-bottom:env(safe-area-inset-bottom,0px)}
 a{color:inherit}
 img{max-width:100%}
 h1,h2,h3{font-family:var(--font-display);font-weight:var(--hw);letter-spacing:.02em;text-wrap:balance;margin:0;text-transform:var(--hcase)}
@@ -357,7 +363,7 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .site-logo img{height:100%;width:auto;max-width:220px;object-fit:contain}
 .hero{padding-block:calc(64px*var(--sp)) calc(56px*var(--sp));border-bottom:1px solid var(--line)}
 .hero .wrap{display:flex;gap:56px;align-items:center;flex-wrap:wrap}
-.hero-text{flex:1 1 380px;min-width:0;display:grid;gap:20px}
+.hero-text{flex:1 1 380px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 .hero h1{font-size:calc(clamp(44px,7vw,84px)*var(--hs));line-height:.95}
 .case-normal .hero h1{line-height:1.05}
 .hero p{margin:0;font-size:18px;color:var(--muted);max-width:52ch}
@@ -381,7 +387,7 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .emblem-dot::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--line);transition:width .3s,background .3s}
 .emblem-dot[aria-current="true"]::before{width:22px;background:var(--c)}
 .hero-media.is-sliding .emblem:not([hidden]){animation:emblem-in .6s ease both}
-@keyframes emblem-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes emblem-in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.hero-media.is-sliding .emblem:not([hidden]){animation:none}}
 .seal{width:min(62%,280px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;text-align:center;container-type:inline-size;
   border:3px solid var(--c);box-shadow:0 0 0 8px var(--surface),0 0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
@@ -393,14 +399,14 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .seal .lb{font-size:12px;font-weight:900;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
 .award{padding-block:calc(64px*var(--sp));border-top:4px solid var(--c);background:linear-gradient(180deg,color-mix(in srgb,var(--text) 2.5%,transparent),transparent 320px),var(--bg);scroll-margin-top:8px}
 .panel-head{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:32px}
-.panel-head h2{font-size:calc(clamp(32px,4.5vw,48px)*var(--hs))}
+.panel-head h2{min-width:0;max-width:100%;font-size:calc(clamp(32px,4.5vw,48px)*var(--hs))}
 .status{font-size:12px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;padding:6px 10px;border-radius:3px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--c)}
 .status.closed-only{color:var(--muted)}
 .panel-grid{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px;margin-bottom:calc(56px*var(--sp))}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:28px;display:grid;gap:18px;align-content:start;min-width:0}
-.noms{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:28px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start;min-width:0}
+.noms{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .nom{display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:4px}
-.nom-text{display:grid;gap:2px;flex:1;min-width:0}
+.nom-text{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;flex:1;min-width:0}
 .nom-badges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none;max-width:60%}
 .nom-badges .badge-img{width:clamp(88px,10vw,128px);height:auto}
 .nom.has-badges{padding-block:10px}
@@ -412,9 +418,9 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .nom-link{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere}
 .nom-link:hover{color:var(--c)}
 .clock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-variant-numeric:tabular-nums}
-/* Design > Countdown: above or below the nominations, the box takes the whole row and the clock keeps a readable width. */
+/* Design > Countdown: above or below the nominations (or without any), the box takes the whole row and the clock keeps a readable width. */
 .cd-row .panel-grid{grid-template-columns:minmax(0,1fr)}
-.cd-row .clock{width:100%;max-width:440px}
+.cd-row .clock,.countdown:only-child .clock{width:100%;max-width:440px}
 .cd-center .countdown{text-align:center;justify-items:center}
 .cd-right .countdown{text-align:right;justify-items:end}
 .cd-center .countdown .clock,.cd-right .countdown .clock{width:100%}
@@ -582,16 +588,15 @@ ${header}
 <main>
   ${historyOnly ? `<section class="hero closed-hero"><div class="wrap"><div class="hero-text">
       ${hero.eyebrow ? `<div class="eyebrow">${esc(hero.eyebrow)}</div>` : ''}
-      <h1>${esc(hd.closedTitle || 'Voting has closed')}</h1>
-      ${hd.closedMessage ? `<p>${esc(hd.closedMessage)}</p>` : ''}
+      <h1>Voting has closed</h1>
+      ${onlyHistory ? '' : '<p>Thank you to everyone who voted.</p>'}
     </div></div></section>
-  ${winnersSection(page, hist)}
-  ${historySection(page, hist, { force: true })}` : `
+  ${onlyHistory}` : `
   <section class="hero"><div class="wrap">
-    <div class="hero-text">
+    <div class="hero-text"${hideClosed || keptClosed ? '' : ` data-closed-title="${esc(hd.closedTitle || 'Voting has closed')}" data-closed-message="${esc(hd.closedMessage)}"`}>
       ${hero.eyebrow ? `<div class="eyebrow">${esc(hero.eyebrow)}</div>` : ''}
-      <h1>${esc(hero.title)}</h1>
-      ${hero.subtitle ? `<p>${esc(hero.subtitle)}</p>` : ''}
+      <h1>${esc(heroTitle)}</h1>
+      ${heroText ? `<p class="hero-intro">${esc(heroText)}</p>` : ''}
       ${picker}
     </div>
     <div class="hero-media" aria-live="polite">${emblems}</div>
@@ -672,15 +677,29 @@ ${header}
     dots.forEach(function(d){d.addEventListener('click',function(){stopSlider();showLogo(d.getAttribute('data-award'));});});
   }
 
+  // Once every award has closed on a page that stays up: its closing title and message at the top.
+  function allClosed(){
+    var top=document.querySelector('.hero-text[data-closed-title]');
+    if(!top||document.querySelector('.award:not(.is-closed)'))return;
+    var h=top.querySelector('h1'), p=top.querySelector('.hero-intro'), msg=top.getAttribute('data-closed-message');
+    h.textContent=top.getAttribute('data-closed-title');
+    if(msg&&!p){p=document.createElement('p');p.className='hero-intro';h.after(p);}
+    if(p){p.textContent=msg;p.hidden=!msg;}
+    top.removeAttribute('data-closed-title');
+  }
+
   // Countdowns, one per award. When one ends, that award switches to "Voting closed".
   each('.clock',function(clock){
     var section=clock.closest('.award');
-    var end=new Date(clock.getAttribute('data-deadline')).getTime(), cells=clock.querySelectorAll('strong');
+    var end=new Date(clock.getAttribute('data-deadline')).getTime(), cells=clock.querySelectorAll('strong'), ran=false;
     var tick=function(){
       var ms=end-Date.now();
-      if(ms<=0){section.classList.add('is-closed');ms=0;
-        // voting just closed: show the page without it (after a moment, so it isn't abrupt)
-        if(document.body.getAttribute('data-after-close')==='history'&&!window.__reloading&&ms>-120000){window.__reloading=true;setTimeout(function(){location.reload();},Math.min(60000,2500-ms));}
+      if(ms>0)ran=true;
+      if(ms<=0){section.classList.add('is-closed');allClosed();
+        // voting just closed: show the page without it (after a moment, so it isn't abrupt). If it had already ended when
+        // the page opened, this clock runs ahead of the server's: wait longer each time, and give up after two minutes.
+        if(document.body.getAttribute('data-after-close')==='history'&&!window.__reloading&&(ran||ms>-120000)){window.__reloading=true;setTimeout(function(){location.reload();},ran?2500:2500-ms);}
+        ms=0;
       }
       var v=[Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60,Math.floor(ms/1e3)%60];
       for(var i=0;i<4;i++)cells[i].textContent=String(v[i]).padStart(2,'0');

@@ -229,7 +229,10 @@ function migrate(p) {
     return { ...a, id, nominations, steps, showSteps: a?.showSteps !== false };
   });
   out.design = designOf(out);
-  out.historyDisplay = { ...defaultHistoryDisplay(), ...(out.historyDisplay || {}) };
+  const hd = out.historyDisplay = { ...defaultHistoryDisplay(), ...(out.historyDisplay || {}) };
+  // 'history' used to be the default, so it only counts as a choice on pages that show the awards history.
+  if (hd.afterClose === 'history') hd.afterClose = hd.show || hd.showWinners ? 'only-history' : 'keep';
+  if (hd.closedMessage === 'Thank you to everyone who voted. Here are our awards and nominations.') hd.closedMessage = defaultHistoryDisplay().closedMessage; // the old standard text
   // Badges made before newer style settings existed get those settings' defaults.
   out.badges = (Array.isArray(out.badges) ? out.badges : []).map((b) => {
     const merged = { ...defaultBadge(), ...b };
@@ -334,11 +337,11 @@ function defaultHistoryDisplay() {
     shows: [],                 // only these award shows; empty = all
     hideCurrent: true,         // leave out this page's own nominations while their award is still on the page
     // After an award's voting deadline passes:
-    //   'history' = remove everything about voting for it; once all awards are closed the page shows only the awards history
-    //   'keep'    = leave the page as it is, with "Voting closed" buttons
-    afterClose: 'history',
+    //   'keep'         = leave the page up, with "Voting closed" buttons; once all awards are closed, the title and message below replace the headline and intro
+    //   'only-history' = remove everything about voting for it; once all awards are closed the page shows only the awards history
+    afterClose: 'keep',
     closedTitle: 'Voting has closed',
-    closedMessage: 'Thank you to everyone who voted. Here are our awards and nominations.',
+    closedMessage: 'Thank you to everyone who voted.',
   };
 }
 function validateHistoryDisplay(h) {
@@ -351,7 +354,7 @@ function validateHistoryDisplay(h) {
     winnersTitle: str(h.winnersTitle, 80, 'Winning scenes title') || 'Winning scenes',
     shows: [...new Set(shows)].slice(0, 50),
     hideCurrent: h.hideCurrent !== false,
-    afterClose: h.afterClose === 'keep' ? 'keep' : 'history',
+    afterClose: h.afterClose === 'only-history' ? 'only-history' : 'keep',
     closedTitle: str(h.closedTitle, 80, 'Closed page title') || 'Voting has closed',
     closedMessage: str(h.closedMessage, 300, 'Closed page message'),
   };

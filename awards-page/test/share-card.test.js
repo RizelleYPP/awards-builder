@@ -71,10 +71,10 @@ test('how-to-vote screenshots keep their shape, sit under the text, and wide one
   page.awards[0].showSteps = true;
   page.awards[0].steps = [{ text: 'One', images: [] }, { text: 'Two', images: [{ src: wide }] }, { text: 'Three', images: [{ src: tall }] }];
   const html = renderPage(page, { imageSizes: { [wide]: { width: 785, height: 339 }, [tall]: { width: 390, height: 844 } } });
-  assert.match(html, /<ol class="steps is-stacked"><li class="step"><p>One/);
+  assert.match(html, /<ol class="steps is-stacked open-only"><li class="step"><p>One/);
   assert.match(html, /<li class="step"><p>Two<\/p><div class="shots"><img class="shot" src="[^"]+" alt="" width="785" height="339"><\/div>/);
   assert.match(html, /<li class="step"><p>Three<\/p><div class="shots"><img class="shot is-tall" src="[^"]+" alt="" width="390" height="844">/);
-  assert.match(renderPage(page, {}), /<ol class="steps has-shots"><li class="step">/); // sizes unknown: columns
+  assert.match(renderPage(page, {}), /<ol class="steps has-shots open-only"><li class="step">/); // sizes unknown: columns
 });
 
 test('a step holds several screenshots, and pages from before keep their one', () => {
@@ -84,7 +84,7 @@ test('a step holds several screenshots, and pages from before keep their one', (
   const saved = validate(page);
   assert.deepEqual(saved.awards[0].steps, [{ text: 'Old', images: [{ src: one, nom: '' }] }, { text: 'Old, none', images: [] }, { text: 'New', images: [{ src: two, nom: '' }, { src: one, nom: '' }] }]);
   assert.deepEqual(validate(saved).awards[0].steps, saved.awards[0].steps);
-  assert.match(renderPage(saved), /<ol class="steps is-stacked">.*<div class="shots is-many"><img class="shot" src="\/media\/fedc[^>]*><img class="shot" src="\/media\/0123/);
+  assert.match(renderPage(saved), /<ol class="steps is-stacked open-only">.*<div class="shots is-many"><img class="shot" src="\/media\/fedc[^>]*><img class="shot" src="\/media\/0123/);
   page.awards[0].steps = [{ text: '', images: Array(13).fill(one) }];
   assert.throws(() => validate(page), /up to 12/);
   page.awards[0].steps = [null, { text: '', images: ['javascript:alert(1)'] }];
@@ -99,7 +99,7 @@ test('screenshots chosen for a nomination share a labelled row', () => {
   const saved = validate(page);
   assert.deepEqual(saved.awards[0].steps[0].images.map((x) => x.nom), ['n1', 'n2', 'n1', '']); // a deleted nomination is let go
   const html = renderPage(saved, { imageSizes: { [src(1)]: { width: 330, height: 270 }, [src(3)]: { width: 300, height: 400 }, [src(2)]: { width: 900, height: 200 } } });
-  const steps = /<ol class="steps is-stacked">.*<\/ol>/.exec(html)[0], groups = steps.split('<div class="shot-group">').slice(1);
+  const steps = /<ol class="steps is-stacked open-only">.*<\/ol>/.exec(html)[0], groups = steps.split('<div class="shot-group">').slice(1);
   assert.equal(groups.length, 2);
   assert.match(groups[0], /Couple &lt;b&gt;<\/span><strong>A &amp; B<\/strong>.*--h:338px.*--r:1\.222.*1111.*--r:0\.750.*3333/);
   assert.match(groups[1], /Creator<\/span><strong>C<\/strong><\/p><div class="shots"><img class="shot" src="\/media\/2222.*<div class="shots"><img class="shot" src="\/media\/4444/);
@@ -150,4 +150,40 @@ test('the countdown box can sit on any side of the nominations and align its con
   assert.deepEqual(look({ countdownPosition: 'top', countdownAlign: 'right' }), [true, true, 'cd-right']);
   assert.deepEqual(look({ countdownPosition: 'bottom' }), [false, true, 'cd-left']);
   assert.deepEqual(look({ countdownPosition: 'nope', countdownAlign: '"><script>' }), [false, false, 'cd-left']);
+});
+
+test('small wording follows what the page has: a closing date or none', () => {
+  const page = defaults('my-page');
+  page.awards[0].deadline = '';
+  assert.match(renderPage(validate(page)), /Voting is open/);
+  assert.doesNotMatch(renderPage(validate(page)), />Time left to vote</);
+});
+
+test('after voting closes, a page stays up without the awards history unless it is asked for', () => {
+  const page = defaults('my-page');
+  page.awards[0].deadline = '2020-01-01T10:00';
+  const history = [{ year: '2020', show: 'Show', category: 'Category', title: 'Title', result: 'won' }];
+  const look = (hd, entries = history) => {
+    const html = renderPage(validate({ ...page, historyDisplay: hd }), { history: entries }), has = (re) => re.test(html);
+    return { title: /<h1>([^<]*)/.exec(html)[1], award: has(/<section class="award is-closed"/), awards: has(/id="history-h"/), winners: has(/id="winners-h"/), thanks: has(/Thank you to everyone who voted\.</) };
+  };
+  const kept = { title: 'Voting has closed', award: true, awards: false, winners: false, thanks: true };
+  assert.deepEqual(look(undefined), kept);
+  assert.deepEqual(look({ closedTitle: 'All done', closedMessage: 'See you' }), { ...kept, title: 'All done', thanks: false });
+  assert.deepEqual(look({ show: true }), { ...kept, awards: true });
+  const only = { title: 'Voting has closed', award: false, awards: true, winners: false, thanks: false };
+  assert.deepEqual(look({ afterClose: 'only-history' }), only);
+  assert.deepEqual(look({ afterClose: 'only-history', showWinners: true }), { ...only, awards: false, winners: true });
+  assert.deepEqual(look({ afterClose: 'only-history' }, []), { ...only, awards: false, thanks: true });
+  // Pages from before: 'history' was simply the default, unless a history list is on.
+  const old = 'Thank you to everyone who voted. Here are our awards and nominations.';
+  assert.deepEqual(look({ afterClose: 'history', closedMessage: old }), kept);
+  assert.deepEqual(look({ afterClose: 'history', show: true }), only);
+  // The steps, their headings and their button go once an award is closed.
+  const html = renderPage(validate(page));
+  assert.match(html, /\.is-closed \.open-only\{display:none!important\}/);
+  for (const re of [/class="eyebrow open-only">Step by step/, /class="how-h open-only"/, /<ol class="steps open-only"/, /class="panel-cta open-only"/]) assert.match(html, re);
+  // Before the deadline nothing changes at the top.
+  page.awards[0].deadline = '2099-01-01T10:00';
+  assert.equal(look(undefined).title, page.hero.title);
 });
