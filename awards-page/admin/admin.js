@@ -216,7 +216,7 @@ const SECTIONS = [
     status: (a) => String((a.nominations || []).length), itemTitle: (n) => n.nominee || n.category,
     help: 'Put the scene URL in Note and the nominee name links to it. "Won" adds a Winner tag.',
     blank: () => ({ id: Math.random().toString(36).slice(2, 10), category: '', nominee: '', voteUrl: '', models: '', note: '' }), // id: badges can point to it
-    itemFields: [['row2', [['category', 'Category', 'text'], ['nominee', 'Nominee', 'text']]], ['voteUrl', 'Voting page link (optional)', 'url', { help: 'Adds a Vote button next to this nomination that opens this page.' }], ['models', 'Model name(s) (optional)', 'text', { placeholder: 'For scene nominations, e.g. Model A & Model B' }], ['note', 'Note (optional)', 'text', { placeholder: 'e.g. scene URL' }], ['won', 'Won this award', 'toggle']] },
+    itemFields: [['row2', [['category', 'Category', 'text'], ['nominee', 'Nominee', 'text']]], ['voteUrl', 'Voting page link (optional)', 'url', { help: 'Adds a Vote button next to this nomination. When 2 or more nominations all have one, the button under the countdown is hidden.' }], ['models', 'Model name(s) (optional)', 'text', { placeholder: 'For scene nominations, e.g. Model A & Model B' }], ['note', 'Note (optional)', 'text', { placeholder: 'e.g. scene URL' }], ['won', 'Won this award', 'toggle']] },
   { tab: 'content', award: true, title: 'How to vote', list: 'steps', itemLabel: 'Step', addLabel: '+ Add step', max: 10,
     status: (a) => a.showSteps === false ? ['Off', 'off'] : `${(a.steps || []).length} step${(a.steps || []).length === 1 ? '' : 's'}`,
     help: 'Wrap words in **double stars** to make them bold.',

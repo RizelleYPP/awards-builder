@@ -124,3 +124,15 @@ test('a nomination with its own voting link gets a Vote button', () => {
   page.awards[0].nominations[0].voteUrl = 'javascript:alert(1)';
   assert.throws(() => validate(page), /Nomination 1 voting link/);
 });
+
+test('the countdown button goes only when two or more nominations all have a voting link', () => {
+  const page = defaults('my-page'), link = 'https://example.com/v';
+  page.awards[0].showSteps = true;
+  const count = (...urls) => {
+    page.awards[0].nominations = urls.map((voteUrl, i) => ({ id: `n${i}`, category: 'C', nominee: 'N', voteUrl }));
+    const html = renderPage(validate(page));
+    assert.equal(html.match(/>Voting closed<\/span>\s*<\/div>/g).length, 3); // heading, countdown and steps still say so after closing
+    return html.match(/>Cast your vote<\/a>/g).length;
+  };
+  assert.deepEqual([count(link, link), count(link, ''), count(link), count('', '')], [1, 2, 2, 2]);
+});

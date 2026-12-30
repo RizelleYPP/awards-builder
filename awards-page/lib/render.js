@@ -108,8 +108,11 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
   const deadline = deadlineInstant(a.deadline, a.timeZone);
   const closed = deadline && deadline <= new Date();
   const showSteps = a.showSteps !== false && a.steps.length > 0;
+  const closedBtn = '<span class="btn btn-solid btn-off closed-only" aria-disabled="true">Voting closed</span>';
   const ballotBtn = `<a class="btn btn-solid open-only" href="${esc(a.ballotUrl)}" target="_blank" rel="noopener" aria-label="Cast your vote: ${esc(a.name)}">Cast your vote</a>`
-    + `<span class="btn btn-solid btn-off closed-only" aria-disabled="true">Voting closed</span>`;
+    + closedBtn;
+  // With two or more nominations that all have their own Vote button, the countdown box doesn't repeat it.
+  const eachHasVote = a.nominations.length > 1 && a.nominations.every((n) => n.voteUrl);
 
   // "Next to each award": a badge sits in every nomination row it's ticked for ("awardId:nominationId").
   const badgesForNom = (n) => badges.filter((b) => (b.targets || []).includes(`${a.id}:${n.id}`));
@@ -143,7 +146,7 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
           <div><strong>--</strong><small>Min</small></div><div><strong>--</strong><small>Sec</small></div></div>
         <p class="deadline"><span class="open-only">Voting closes</span><span class="closed-only txt">Voting closed</span> <b>${esc(fmtDeadline(deadline, a.timeZone))}</b></p>`
         : `<p class="deadline">Vote on the official ballot while voting is open.</p>`}
-        ${ballotBtn}
+        ${eachHasVote ? closedBtn : ballotBtn}
       </div>
     </div>
     ${steps}
