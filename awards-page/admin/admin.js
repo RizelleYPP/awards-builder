@@ -189,6 +189,15 @@ const BADGE_SECTIONS = [
 const thisVoteLink = () => (state.page ? state.voteBase + state.page.slug : '');
 const SHARE_TEXT_DEFAULT = 'View our nominations here';
 
+// Choices used by more than one setting, and in the labels next to the section titles.
+const ALIGN = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
+const OWN_ALIGN = [['page', 'Default'], ...ALIGN];
+const PAGE_WIDTHS = [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']];
+const BOX_WIDTHS = [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']];
+const LOGO_PLACES = [['right', 'Right'], ['left', 'Left'], ['center', 'Center'], ['none', 'Hidden']];
+const TIMER_PLACES = [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']];
+const optionName = (options, value) => options.find(([v]) => v === value)?.[1] || '';
+
 const SECTIONS = [
   { tab: 'content', title: 'Link & status', open: true, status: (p) => p.published ? 'Live' : ['Draft', 'off'], fields: [
     ['slug', 'Link name', 'slug', { help: 'Lowercase letters, numbers and dashes. Changing it changes the public link.' }],
@@ -241,43 +250,55 @@ const SECTIONS = [
     ['share.image', 'Share card picture (OG image)', 'image', { help: 'Shown when the link is shared on X or in apps. Any shape works: when you save a published page, it\'s fitted to X\'s wide card (1200 × 630), and tall pictures are shown whole. "Get text" copies the site\'s card picture. Without one, the header logo or award logo is used.' }],
   ] },
 
-  { tab: 'design', title: 'Match a site\'s look', open: true, kind: 'site-style',
+  // The Design tab: first what applies to the whole page, then each part of the page in the order it appears there.
+  // The sections start closed, with their current setting next to the title. (`open` is for Simple mode, which shows some of them.)
+  { tab: 'design', group: 'Whole page', title: 'Match a site\'s look', open: true, kind: 'site-style',
     help: 'Paste a site\'s address to use its colors, fonts, logo and browser tab icon on this page. The layout stays the same. Check the preview, then Save.' },
-  { tab: 'design', title: 'Layout & alignment', open: true, fields: [
-    ['design.align', 'Text alignment', 'choice', { options: [['left', 'Left'], ['center', 'Center']] }],
-    ['design.heroLayout', 'Award logo position', 'choice', { options: [['right', 'Right'], ['left', 'Left'], ['center', 'Center'], ['none', 'Hidden']] }],
-    ['design.width', 'Page width', 'choice', { options: [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']] }],
-    ['design.spacing', 'Spacing between sections', 'choice', { options: [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']] }],
-    ['design.multi', 'With 2 or more awards', 'choice', { options: [['tabs', 'One at a time'], ['stacked', 'All on the page']],
-      help: 'One at a time: visitors pick an award with its button. All on the page: awards are shown one below the other, and the buttons jump to each.' }],
+  { tab: 'design', group: 'Whole page', title: 'Colors', kind: 'colors', swatches: (p) => [p.theme.background, p.theme.surface, p.theme.text, p.theme.accent, ...p.awards.map((a) => a.color)], fields: [
+    ['row2', [['theme.background', 'Background', 'color'], ['theme.surface', 'Cards', 'color']]],
+    ['row2', [['theme.text', 'Text', 'color'], ['theme.muted', 'Secondary text', 'color']]],
+    ['row2', [['theme.accent', 'Page accent', 'color', { help: 'Small line above the headline and the share button.' }], ['theme.accentInk', 'Share button text', 'color']]],
   ] },
-  { tab: 'design', title: 'Timer & nominations', open: true, help: 'The same for every award on this page. On phones and narrow screens, including a narrow preview, the two boxes stack: Left and Above put the countdown first, Right and Below put it second.', fields: [
-    ['design.countdownPosition', 'Timer position, next to the nominations', 'choice', { options: [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']] }],
-    ['design.countdownAlign', 'Timer alignment, inside its box', 'choice', { options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
-    ['design.countdownWidth', 'Timer width', 'choice', { options: [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']] }],
-    ['design.nominationsWidth', 'Nominations width', 'choice', { options: [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']], help: 'With the timer above or below, each box is centered at its width. With the timer to the left or right, the boxes share the row and the wider one gets more of it (click Hide above for a bigger preview). Phones always use the full width.' }],
-  ] },
-  { tab: 'design', title: 'Steps & footer alignment', open: true, help: 'Default follows the page\'s text alignment. The steps setting is the same for every award on this page.', fields: [
-    ['design.stepsAlign', 'Step by step guide', 'choice', { options: [['page', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
-    ['design.footerAlign', 'Footer (share strip and bottom badges)', 'choice', { options: [['page', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
-  ] },
-  { tab: 'design', title: 'Fonts', open: true, fields: [
+  { tab: 'design', group: 'Whole page', title: 'Fonts', status: ({ design: d }) => [d.headingFont === d.bodyFont ? d.headingFont : `${d.headingFont} + ${d.bodyFont}`, 'off'], fields: [
     ['design.headingFont', 'Heading font', 'font', { role: 'heading' }],
     ['design.headingCase', 'Heading letters', 'choice', { options: [['upper', 'ALL CAPS'], ['normal', 'As typed']] }],
     ['design.headingSize', 'Heading size', 'choice', { options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] }],
     ['design.bodyFont', 'Body font', 'font', { role: 'body' }],
   ] },
-  { tab: 'design', title: 'Award colors', open: true, kind: 'award-colors',
-    help: 'Each award uses its own color for its button, labels, countdown and vote buttons.' },
-  { tab: 'design', title: 'Page colors', open: true, fields: [
-    ['row2', [['theme.accent', 'Page accent', 'color', { help: 'Small line above the headline and the share button.' }], ['theme.accentInk', 'Share button text', 'color']]],
-    ['row2', [['theme.background', 'Background', 'color'], ['theme.surface', 'Cards', 'color']]],
-    ['row2', [['theme.text', 'Text', 'color'], ['theme.muted', 'Secondary text', 'color']]],
+  { tab: 'design', group: 'Whole page', title: 'Page layout', status: ({ design: d }) => [`${optionName(ALIGN, d.align)}, ${optionName(PAGE_WIDTHS, d.width).toLowerCase()} width`, 'off'], fields: [
+    ['design.align', 'Text alignment', 'choice', { options: ALIGN.slice(0, 2) }],
+    ['design.width', 'Page width', 'choice', { options: PAGE_WIDTHS }],
+    ['design.spacing', 'Spacing between sections', 'choice', { options: [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']] }],
+    ['design.multi', 'Showing the awards', 'choice', { when: (p) => p.awards.length > 1, options: [['tabs', 'One at a time'], ['stacked', 'All on the page']],
+      help: 'One at a time: visitors pick an award with its button. All on the page: awards are shown one below the other, and the buttons jump to each.' }],
   ] },
-  { tab: 'design', title: 'Header', status: (p) => p.header?.show ? 'On' : ['Off', 'off'], help: 'Most apps show their own header, so this is off by default.', fields: [
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Header', status: (p) => p.header?.show ? 'On' : ['Off', 'off'], help: 'Most apps show their own header, so this is off by default.', fields: [
     ['header.show', 'Show a header bar', 'toggle'],
     ['header.logo', 'Site logo', 'image'],
     ['header.logoLink', 'Logo links to (optional)', 'url'],
+  ] },
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Award logo', status: (p) => [optionName(LOGO_PLACES, p.design.heroLayout), 'off'], fields: [
+    ['design.heroLayout', 'Position, next to the headline', 'choice', { options: LOGO_PLACES }],
+  ] },
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Timer & nominations', open: true, status: (p) => [`Timer ${optionName(TIMER_PLACES, p.design.countdownPosition).toLowerCase()}`, 'off'], fields: [
+    ['sub', 'Timer'],
+    ['design.countdownPosition', 'Position, next to the nominations', 'choice', { options: TIMER_PLACES }],
+    ['design.countdownAlign', 'Alignment inside the box', 'choice', { options: ALIGN }],
+    ['design.countdownWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Timer box width' }],
+    ['sub', 'Nominations'],
+    ['design.nominationsWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Nominations box width',
+      help: 'Timer to the left or right: the wider box gets more of the row (click Hide above for a bigger preview). On phones the boxes stack at full width.' }],
+  ] },
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Step by step guide', status: (p) => [optionName(OWN_ALIGN, p.design.stepsAlign), 'off'], fields: [
+    ['design.stepsAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Step by step guide alignment', help: 'Default follows the page\'s text alignment.' }],
+  ] },
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Footer', status: (p) => [optionName(OWN_ALIGN, p.design.footerAlign), 'off'], fields: [
+    ['design.footerAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Footer alignment', help: 'For the share strip, and badges placed at the bottom. Default follows the page\'s text alignment.' }],
+  ] },
+  // Simple mode has the two alignments together, in one section on the Fields tab.
+  { tab: 'simple', title: 'Steps & footer alignment', open: true, help: 'Default follows the page\'s text alignment. The steps setting is the same for every award on this page.', fields: [
+    ['design.stepsAlign', 'Step by step guide', 'choice', { options: OWN_ALIGN }],
+    ['design.footerAlign', 'Footer (share strip and bottom badges)', 'choice', { options: OWN_ALIGN }],
   ] },
 ];
 
@@ -410,7 +431,7 @@ async function matchSiteLook(btn) {
         beforeLook('logo');
         p.header.logo = st.logo; p.header.show = true;
         if (!p.header.logoLink) p.header.logoLink = st.url;
-        openSections.add('Header');
+        openSections.add('design:Header');
         lines.push('Logo added to the header (saved in Assets › Logos).');
         state.assets = null; // the library has a new image
       } else lines.push('No logo was found on the site, so the header stayed as it was.');
@@ -485,7 +506,7 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
       return fieldWrap(label, sel, extra.help);
     }
     case 'choice': {
-      const group = h('div', { class: 'seg seg-field', role: 'group', 'aria-label': label });
+      const group = h('div', { class: 'seg seg-field', role: 'group', 'aria-label': extra.spoken || label });
       for (const [v, text] of extra.options) {
         group.append(h('button', { type: 'button', id: `${id}-${v}`, 'aria-pressed': String(val === v), onclick: () => {
           group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === document.getElementById(`${id}-${v}`))));
@@ -605,6 +626,9 @@ function refreshLabels() {
     const [text, tone] = [].concat(sec.status(obj));
     el.textContent = text;
     el.classList.toggle('is-off', tone === 'off');
+  });
+  document.querySelectorAll('[data-sec-swatches]').forEach((el) => {
+    el.replaceChildren(...SECTIONS.find((s) => s.title === el.dataset.secSwatches).swatches(state.page).map(swatch));
   });
   const b = state.tab === 'badges' ? state.page.badges?.[state.badgeIdx] : null;
   if (b) document.querySelectorAll('[data-badge-status]').forEach((el) => {
@@ -791,8 +815,9 @@ function renderSections() {
     secs.splice(secs.findIndex((sec) => sec.title === 'Share strip'), 0, SECTIONS.find((sec) => sec.title === 'Steps & footer alignment'));
   }
   const out = [];
-  let group = null;
+  let group = null, heading = null;
   for (const sec of secs) {
+    if (!isSimple() && sec.group && sec.group !== heading) out.push(h('h3', { class: 'sec-group' }, heading = sec.group));
     if (sec.award && !group) {
       group = h('div', { class: 'award-group', style: `--award:${p.awards[state.awardIdx].color}` }, renderAwardBar());
       out.push(group);
@@ -801,6 +826,8 @@ function renderSections() {
   }
   return out;
 }
+
+const swatch = (color) => h('span', { class: 'swatch', style: `background:${color}` });
 
 function renderSection(sec) {
   const p = state.page;
@@ -812,10 +839,16 @@ function renderSection(sec) {
     body = historyControls();
   } else if (sec.kind === 'site-style') {
     body = siteStyleControls();
-  } else if (sec.kind === 'award-colors') {
-    body = p.awards.map((a, j) => h('div', { class: 'award-colors' },
-      h('div', { class: 'award-colors-name' }, h('span', { class: 'swatch', style: `background:${a.color}` }), a.fullName || `Award ${j + 1}`),
-      h('div', { class: 'row2' }, buildFields([['color', 'Award color', 'color'], ['ink', 'Text on its buttons', 'color']], a, `awards.${j}.`))));
+  } else if (sec.kind === 'colors') {
+    body = [
+      h('div', { class: 'sub-head' }, 'Page'),
+      buildFields(sec.fields, p, ''),
+      h('div', { class: 'sub-head' }, p.awards.length > 1 ? 'Awards' : 'Award'),
+      h('p', { class: 'sec-help' }, 'Used for the award\'s button, labels, countdown and vote buttons.'),
+      p.awards.map((a, j) => h('div', { class: 'award-colors' },
+        h('div', { class: 'award-colors-name' }, swatch(a.color), a.fullName || `Award ${j + 1}`),
+        h('div', { class: 'row2' }, buildFields([['color', 'Award color', 'color'], ['ink', 'Text on its buttons', 'color']], a, `awards.${j}.`)))),
+    ];
   } else {
     const off = sec.toggle && !getPath(obj, sec.toggle[0]); // a section switched off hides its own settings
     body = [
@@ -826,11 +859,13 @@ function renderSection(sec) {
     ];
   }
   const [statusText, tone] = sec.status ? [].concat(sec.status(obj)) : [];
-  const d = h('details', { class: 'sec', open: openSections.has(sec.title) },
+  const key = sec.tab === 'design' && !isSimple() ? 'design:' + sec.title : sec.title; // open or closed is remembered per mode
+  const d = h('details', { class: 'sec', open: openSections.has(key) },
     h('summary', {}, h('span', { class: 'sec-title' }, sec.title),
-      sec.status ? h('span', { class: 'sec-status' + (tone === 'off' ? ' is-off' : ''), 'data-sec-status': sec.title }, statusText) : null),
+      sec.status ? h('span', { class: 'sec-status' + (tone === 'off' ? ' is-off' : ''), 'data-sec-status': sec.title }, statusText) : null,
+      sec.swatches ? h('span', { class: 'sec-swatches', 'aria-hidden': 'true', 'data-sec-swatches': sec.title }, sec.swatches(p).map(swatch)) : null),
     h('div', { class: 'sec-body' }, sec.help && !(sec.toggle && !getPath(obj, sec.toggle[0])) ? h('p', { class: 'sec-help' }, sec.help) : null, body));
-  d.addEventListener('toggle', () => { d.open ? openSections.add(sec.title) : openSections.delete(sec.title); rememberSection(sec.title, d.open); });
+  d.addEventListener('toggle', () => { d.open ? openSections.add(key) : openSections.delete(key); rememberSection(key, d.open); });
   return d;
 }
 

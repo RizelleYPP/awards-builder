@@ -908,3 +908,12 @@ details.sec,.award-group{min-width:0}
 .site-style-swatches{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted)}
 .site-style-swatches span{display:inline-flex;align-items:center;gap:6px}
 .site-style-swatches i{width:14px;height:14px;border-radius:4px;border:1px solid var(--line-strong);display:inline-block}
+
+/* Design tab: groups of sections, and the current colors next to "Colors" */
+.sec-group{margin:14px 2px 0;font-size:13px;font-weight:700;color:var(--muted)}
+.sec-group:first-child{margin-top:0}
+summary .sec-title{white-space:nowrap}
+summary .sec-status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec-swatches{display:flex;gap:4px;margin-right:10px;flex:none}
+.sec-swatches .swatch{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 25%,transparent)}
+.sec-body>.sub-head:first-child{margin-top:0;padding-top:0;border-top:0}
