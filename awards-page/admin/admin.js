@@ -778,14 +778,16 @@ function renderSections() {
   state.awardIdx = Math.min(Math.max(0, state.awardIdx), p.awards.length - 1);
   const secs = SECTIONS.filter((sec) => sec.tab === state.tab);
   // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status,
-  // and "Countdown timer" right under the "Awards on this page" bar (below).
-  if (isSimple()) secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
+  // and "Countdown timer" between Top of page and the awards.
+  if (isSimple()) {
+    secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
+    secs.splice(secs.findIndex((sec) => sec.award), 0, SECTIONS.find((sec) => sec.title === 'Countdown timer'));
+  }
   const out = [];
   let group = null;
   for (const sec of secs) {
     if (sec.award && !group) {
       group = h('div', { class: 'award-group', style: `--award:${p.awards[state.awardIdx].color}` }, renderAwardBar());
-      if (isSimple()) group.append(renderSection(SECTIONS.find((s) => s.title === 'Countdown timer')));
       out.push(group);
     }
     (sec.award ? group : { append: (x) => out.push(x) }).append(renderSection(sec));
