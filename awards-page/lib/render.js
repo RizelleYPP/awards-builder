@@ -394,7 +394,7 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .panel-head h2{font-size:calc(clamp(32px,4.5vw,48px)*var(--hs))}
 .status{font-size:12px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;padding:6px 10px;border-radius:3px;background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--c)}
 .status.closed-only{color:var(--muted)}
-.panel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px;margin-bottom:calc(56px*var(--sp))}
+.panel-grid{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:24px;margin-bottom:calc(56px*var(--sp))}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:28px;display:grid;gap:18px;align-content:start;min-width:0}
 .noms{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .nom{display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--line);border-radius:4px}
