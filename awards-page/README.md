@@ -111,8 +111,8 @@ Grouped into what applies to the whole page, then the parts of the page in the o
 - **Headline & award logo**: the headline left or centered (this also moves the award titles and buttons, and any badges next to them); the award logo on the right, left, centered above the text, or hidden
 - **Timer**: the countdown box to the left or right of the nominations, or above or below them; its heading, clock, date and button aligned left, center or right; and its box width
 - **Nominations**: the box width. Both widths are full, wide (75%), medium (55%) or narrow (40%). One above the other, each box is centered at its width; side by side, they share the row in that proportion. Phones always use the full width
-- **Step by step guide**: aligned left, center or right. *Default* follows the headline's alignment
-- **Footer**: the share strip, and badges placed at the bottom, aligned left, center or right. *Default* follows the headline's alignment
+- **Step by step guide**: aligned left, center or right
+- **Footer**: the share strip, and badges placed at the bottom: *Split* (text on the left, buttons on the right; badges on the left), left, center or right
 
 **Awards history** (sidebar, shared by every page)
 

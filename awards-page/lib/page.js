@@ -42,7 +42,7 @@ const DESIGN_OPTIONS = {
   bodyFont: BODY_FONTS,
   headingCase: ['upper', 'normal'],
   headingSize: ['m', 's', 'l'],
-  align: ['left', 'center'],              // the headline, award titles and buttons; the steps and footer follow it by default
+  align: ['left', 'center'],              // the headline, award titles and buttons
   headerAlign: ['left', 'center', 'right'], // the logo in the header bar
   heroLayout: ['right', 'left', 'center', 'none'],
   width: ['normal', 'narrow', 'wide'],
@@ -52,8 +52,8 @@ const DESIGN_OPTIONS = {
   countdownAlign: ['left', 'center', 'right'],           // what's inside the countdown box
   countdownWidth: ['full', 'wide', 'medium', 'narrow'],   // how wide the countdown and nominations boxes are
   nominationsWidth: ['full', 'wide', 'medium', 'narrow'],
-  stepsAlign: ['page', 'left', 'center', 'right'],       // the step by step guide ('page' = follows `align`)
-  footerAlign: ['page', 'left', 'center', 'right'],      // the bottom of the page: share strip and bottom badges
+  stepsAlign: ['left', 'center', 'right'],               // the step by step guide
+  footerAlign: ['split', 'left', 'center', 'right'],     // share strip and bottom badges; split = text on the left, buttons on the right
   badgePlacement: ['top', 'award', 'footer'], // badges: under the top section, inside each award, or at the bottom
 };
 const DESIGN_DEFAULTS = Object.fromEntries(Object.entries(DESIGN_OPTIONS).map(([k, v]) => [k, v[0]]));
@@ -62,6 +62,8 @@ const DESIGN_DEFAULTS = Object.fromEntries(Object.entries(DESIGN_OPTIONS).map(([
 function designOf(page) {
   const d = { ...((page && page.design) || {}) };
   if (d.heroLayout === 'top') d.heroLayout = 'center'; // old name for the centered logo
+  // The steps and footer once followed the headline (no value, or 'page'). Those pages keep the look they had.
+  if (d.align === 'center') for (const k of ['stepsAlign', 'footerAlign']) if (!d[k] || d[k] === 'page') d[k] = 'center';
   return Object.fromEntries(Object.entries(DESIGN_OPTIONS).map(([k, allowed]) => [k, allowed.includes(d[k]) ? d[k] : allowed[0]]));
 }
 

@@ -63,7 +63,7 @@ const TEMPLATES = [
       p.meta.pageTitle = 'We’re nominated! Vote for us';
       p.hero = { eyebrow: `Nominated · ${YEAR}`, title: 'Walk the red carpet with us', subtitle: 'We’re up for some of the biggest awards of the year. Your vote takes a minute and means the world.' };
       p.theme = { accent: '#E50914', accentInk: '#FFFFFF', background: '#0A0A0B', surface: '#161618', text: '#F5F5F5', muted: '#A3A3A8' };
-      p.design = { ...p.design, headingFont: 'Bebas Neue', bodyFont: 'Montserrat', headingCase: 'upper', headingSize: 'l', align: 'center', heroLayout: 'center', width: 'normal', spacing: 'roomy', badgePlacement: 'top' };
+      p.design = { ...p.design, headingFont: 'Bebas Neue', bodyFont: 'Montserrat', headingCase: 'upper', headingSize: 'l', align: 'center', stepsAlign: 'center', footerAlign: 'center', heroLayout: 'center', width: 'normal', spacing: 'roomy', badgePlacement: 'top' };
       p.awards = [award({ id: 'a1', name: 'Industry', fullName: 'Industry Awards', color: '#E50914', ink: '#FFFFFF',
         nominations: [
           { id: 'n1', category: 'Studio of the Year', nominee: 'Our studio', note: '' },
@@ -104,7 +104,7 @@ const TEMPLATES = [
       p.meta.pageTitle = 'Support our nomination';
       p.hero = { eyebrow: `${YEAR} nominations`, title: 'Thank you for supporting us', subtitle: 'We’re honored to be nominated. If you enjoy our work, a quick vote on the official ballot helps a lot.' };
       p.theme = { accent: '#A8742A', accentInk: '#FFFFFF', background: '#F7F4EF', surface: '#FFFFFF', text: '#1D1A17', muted: '#6B645C' };
-      p.design = { ...p.design, headingFont: 'Playfair Display', bodyFont: 'Lato', headingCase: 'normal', headingSize: 'm', align: 'center', heroLayout: 'center', width: 'narrow', spacing: 'normal' };
+      p.design = { ...p.design, headingFont: 'Playfair Display', bodyFont: 'Lato', headingCase: 'normal', headingSize: 'm', align: 'center', stepsAlign: 'center', footerAlign: 'center', heroLayout: 'center', width: 'narrow', spacing: 'normal' };
       p.awards = [award({ id: 'a1', name: 'Excellence', fullName: 'Excellence Awards', color: '#A8742A', ink: '#FFFFFF',
         nominations: [
           { id: 'n1', category: 'Best Direction', nominee: 'Director name', note: '' },

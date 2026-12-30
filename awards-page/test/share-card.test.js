@@ -166,17 +166,23 @@ test('the countdown and nominations boxes can be narrower', () => {
   assert.match(look({ countdownWidth: 'narrow' }, []), /^ is-rows"/); // the countdown on its own
 });
 
-test('the steps and the bottom of the page follow the page alignment unless they have their own', () => {
-  const look = (design) => {
+test('the steps and footer have their own alignment, and older pages keep the look they had', () => {
+  const look = (design, drop = []) => {
     const page = defaults('my-page');
     Object.assign(page.design, design);
+    for (const k of drop) delete page.design[k];
     return /<body class="([^"]*)"/.exec(renderPage(validate(page)))[1].split(' ').filter((c) => /^(steps|foot)-/.test(c)).join(' ');
   };
   assert.equal(look({}), '');
-  assert.equal(look({ align: 'center' }), 'steps-center foot-center'); // as pages always looked
-  assert.equal(look({ align: 'center', stepsAlign: 'left', footerAlign: 'right' }), 'steps-left foot-right');
-  assert.equal(look({ stepsAlign: 'right' }), 'steps-right');
+  assert.equal(look({ align: 'center' }), ''); // centering the headline doesn't move them
+  assert.equal(look({ align: 'center', stepsAlign: 'left', footerAlign: 'right' }), 'foot-right');
+  assert.equal(look({ stepsAlign: 'right', footerAlign: 'left' }), 'steps-right foot-left');
   assert.equal(look({ stepsAlign: '"><script>', footerAlign: 'nope' }), '');
+  // They used to follow the headline: saved as 'page', or not saved at all.
+  for (const [old, drop] of [[{ stepsAlign: 'page', footerAlign: 'page' }, []], [{}, ['stepsAlign', 'footerAlign']]]) {
+    assert.equal(look({ align: 'center', ...old }, drop), 'steps-center foot-center');
+    assert.equal(look({ align: 'left', ...old }, drop), '');
+  }
 });
 
 test('the header logo has its own alignment', () => {

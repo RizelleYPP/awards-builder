@@ -273,11 +273,8 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const first = Math.max(0, awards.findIndex((a) => !isClosed(a))); // the award shown first: one that's still open, if any
   const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`, `cd-${d.countdownAlign}`];
   if (d.headerAlign !== 'left') bodyClass.push(`head-${d.headerAlign}`);
-  // The steps and the bottom of the page follow the headline's alignment unless they have their own.
-  for (const [cls, own] of [['steps', d.stepsAlign], ['foot', d.footerAlign]]) {
-    if (own !== 'page') bodyClass.push(`${cls}-${own}`);
-    else if (d.align === 'center') bodyClass.push(`${cls}-center`);
-  }
+  if (d.stepsAlign !== 'left') bodyClass.push(`steps-${d.stepsAlign}`);
+  if (d.footerAlign !== 'split') bodyClass.push(`foot-${d.footerAlign}`);
   if (['top', 'bottom'].includes(d.countdownPosition)) bodyClass.push('cd-row');
   const title = page.meta.pageTitle || pageName(page);
   // X keeps the first card it reads for a link for days. When the vote page itself is shared, the
@@ -568,7 +565,7 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 .align-center .hero p{margin-inline:auto}
 .align-center .picker,.align-center .panel-head{justify-content:center}
 
-/* Step by step guide: its own alignment, or the headline's */
+/* Step by step guide: alignment (left unless chosen) */
 .steps-center .award>.wrap>.eyebrow,.steps-center .how-h{text-align:center}
 .steps-center .panel-cta,.steps-center .shots{justify-content:center}
 .steps-center .step{justify-items:center;text-align:center}
@@ -582,7 +579,7 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 .steps-right .is-stacked .step::before{grid-column:2}
 .steps-right .is-stacked .step::before,.steps-right .is-stacked .step>p{grid-row:1}
 
-/* Bottom of the page (share strip): text and buttons together on one side. Without a choice, a left-aligned page has them side by side. */
+/* Bottom of the page (share strip): text and buttons together on one side. Split (no class) has them side by side. */
 :is(.foot-left,.foot-center,.foot-right) .share .wrap{flex-direction:column;justify-content:center}
 .foot-left .share .wrap{align-items:flex-start}
 .foot-center .share .wrap{text-align:center}

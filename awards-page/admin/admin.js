@@ -191,7 +191,7 @@ const SHARE_TEXT_DEFAULT = 'View our nominations here';
 
 // Choices used by more than one setting, and in the labels next to the section titles.
 const ALIGN = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
-const OWN_ALIGN = [['page', 'Default'], ...ALIGN];
+const FOOTER_ALIGN = [['split', 'Split'], ...ALIGN];
 const PAGE_WIDTHS = [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']];
 const BOX_WIDTHS = [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']];
 const LOGO_PLACES = [['right', 'Right'], ['left', 'Left'], ['center', 'Center'], ['none', 'Hidden']];
@@ -290,11 +290,11 @@ const SECTIONS = [
   { tab: 'design', group: 'Sections, top to bottom', title: 'Nominations', status: (p) => [`${optionName(BOX_WIDTHS, p.design.nominationsWidth)} width`, 'off'], fields: [
     ['design.nominationsWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Nominations box width', help: BOX_WIDTH_HELP }],
   ] },
-  { tab: 'design', group: 'Sections, top to bottom', title: 'Step by step guide', status: (p) => [optionName(OWN_ALIGN, p.design.stepsAlign), 'off'], fields: [
-    ['design.stepsAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Step by step guide alignment', help: 'Default follows the headline\'s alignment.' }],
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Step by step guide', status: (p) => [optionName(ALIGN, p.design.stepsAlign), 'off'], fields: [
+    ['design.stepsAlign', 'Alignment', 'choice', { options: ALIGN, spoken: 'Step by step guide alignment' }],
   ] },
-  { tab: 'design', group: 'Sections, top to bottom', title: 'Footer', status: (p) => [optionName(OWN_ALIGN, p.design.footerAlign), 'off'], fields: [
-    ['design.footerAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Footer alignment', help: 'For the share strip, and badges placed at the bottom. Default follows the headline\'s alignment.' }],
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Footer', status: (p) => [optionName(FOOTER_ALIGN, p.design.footerAlign), 'off'], fields: [
+    ['design.footerAlign', 'Alignment', 'choice', { options: FOOTER_ALIGN, spoken: 'Footer alignment', help: 'For the share strip, and badges placed at the bottom. Split: text on the left, buttons on the right when there\'s room (click Hide above for a bigger preview).' }],
   ] },
 ];
 
