@@ -251,7 +251,7 @@ const SECTIONS = [
     ['design.multi', 'With 2 or more awards', 'choice', { options: [['tabs', 'One at a time'], ['stacked', 'All on the page']],
       help: 'One at a time: visitors pick an award with its button. All on the page: awards are shown one below the other, and the buttons jump to each.' }],
   ] },
-  { tab: 'design', title: 'Countdown timer', open: true, help: 'On phones and narrow screens, including a narrow preview, the two boxes stack: Left and Above put the countdown first, Right and Below put it second.', fields: [
+  { tab: 'design', title: 'Countdown timer', open: true, help: 'The same for every award on this page. On phones and narrow screens, including a narrow preview, the two boxes stack: Left and Above put the countdown first, Right and Below put it second.', fields: [
     ['design.countdownPosition', 'Position, next to the nominations', 'choice', { options: [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']] }],
     ['design.countdownAlign', 'Alignment inside the box', 'choice', { options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
   ] },
@@ -778,16 +778,14 @@ function renderSections() {
   state.awardIdx = Math.min(Math.max(0, state.awardIdx), p.awards.length - 1);
   const secs = SECTIONS.filter((sec) => sec.tab === state.tab);
   // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status,
-  // and "Countdown timer" after the awards.
-  if (isSimple()) {
-    secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
-    secs.splice(secs.findLastIndex((sec) => sec.award) + 1, 0, SECTIONS.find((sec) => sec.title === 'Countdown timer'));
-  }
+  // and "Countdown timer" right under the "Awards on this page" bar (below).
+  if (isSimple()) secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
   const out = [];
   let group = null;
   for (const sec of secs) {
     if (sec.award && !group) {
       group = h('div', { class: 'award-group', style: `--award:${p.awards[state.awardIdx].color}` }, renderAwardBar());
+      if (isSimple()) group.append(renderSection(SECTIONS.find((s) => s.title === 'Countdown timer')));
       out.push(group);
     }
     (sec.award ? group : { append: (x) => out.push(x) }).append(renderSection(sec));

@@ -48,7 +48,7 @@ Admins add more people on the **Users** screen (sidebar):
 
 **Simple and Advanced mode**
 
-- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status, and **Countdown timer** (the countdown box's position and alignment), which sits after the awards.
+- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status, and **Countdown timer** (the countdown box's position and alignment), which sits right under **Awards on this page**.
 - **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
 - Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
 - Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
