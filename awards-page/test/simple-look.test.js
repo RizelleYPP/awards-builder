@@ -62,6 +62,12 @@ test('a Simple mode account can save a matched look, and nothing else from the D
     assert.equal(all.header.logoLink, 'https://example.com/');
     assert.equal(all.__look, undefined);
 
+    // The countdown's place and alignment are in Simple mode too; the rest of the layout still isn't.
+    const moved = await put({ design: { ...wanted.design, countdownPosition: 'top', countdownAlign: 'center', width: 'wide' } });
+    assert.deepEqual(moved.design, { ...all.design, countdownPosition: 'top', countdownAlign: 'center' });
+    assert.deepEqual((await put({ design: undefined })).design, moved.design); // a save without them changes nothing
+    assert.equal((await put({ design: { countdownPosition: 'nope' } })).design.countdownPosition, 'right');
+
     // A template's badge gets its drawn picture saved, but its settings can't be changed, and a saved picture stays.
     const { page: tpl } = await user('POST', '/pages', { slug: 'tpl', template: 'red-carpet' });
     assert.equal(tpl.badges[0].png, null);

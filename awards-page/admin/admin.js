@@ -777,8 +777,12 @@ function renderSections() {
   const p = state.page;
   state.awardIdx = Math.min(Math.max(0, state.awardIdx), p.awards.length - 1);
   const secs = SECTIONS.filter((sec) => sec.tab === state.tab);
-  // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status.
-  if (isSimple()) secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
+  // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status,
+  // and "Countdown timer" after the awards.
+  if (isSimple()) {
+    secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
+    secs.splice(secs.findLastIndex((sec) => sec.award) + 1, 0, SECTIONS.find((sec) => sec.title === 'Countdown timer'));
+  }
   const out = [];
   let group = null;
   for (const sec of secs) {

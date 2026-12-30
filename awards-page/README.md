@@ -48,11 +48,11 @@ Admins add more people on the **Users** screen (sidebar):
 
 **Simple and Advanced mode**
 
-- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status.
+- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status, and **Countdown timer** (the countdown box's position and alignment), which sits after the awards.
 - **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
 - Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
 - Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
-- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were. The one exception is what **Match a site's look** changed: only the parts that were ticked (colors, fonts, logo, tab icon) are saved.
+- The server enforces it: when a Simple-only account saves a page, its design, colors, header, badges and History settings stay as they were. The exceptions are the countdown's position and alignment, and what **Match a site's look** changed: only the parts that were ticked (colors, fonts, logo, tab icon) are saved.
 - Everyone except the owner can **Change password** from the top bar (needs their current password).
 - Passwords are stored only as scrypt hashes in `data/users.json`; at least 10 characters.
 

@@ -70,6 +70,7 @@ const OWNER = () => ({ id: 'owner', username: env.username, name: '', level: 'ad
 // The exception is "Match a site's look", which Simple mode has too: `__look` lists what it changed
 // ('colors', 'fonts', 'logo'), and only those settings are taken from the save. Without it, a save made
 // from an older copy of the page can't undo design work done by someone else.
+// The countdown's position and alignment are in Simple mode as well, so they're always taken from the save.
 function keepAdvancedSettings(body, existing) {
   const out = { ...body };
   const look = Array.isArray(body.__look) ? body.__look : [];
@@ -83,9 +84,10 @@ function keepAdvancedSettings(body, existing) {
     });
   }
   if (look.includes('colors')) out.theme = { ...existing.theme, ...body.theme };
-  if (look.includes('fonts')) {
+  const ownDesign = ['countdownPosition', 'countdownAlign', ...(look.includes('fonts') ? ['headingFont', 'bodyFont', 'headingCase'] : [])];
+  if (ownDesign.some((k) => body.design?.[k])) {
     out.design = { ...existing.design };
-    for (const k of ['headingFont', 'bodyFont', 'headingCase']) if (body.design?.[k]) out.design[k] = body.design[k];
+    for (const k of ownDesign) if (body.design?.[k]) out.design[k] = body.design[k];
   }
   if (look.includes('logo')) out.header = { ...existing.header, ...body.header };
   if (Array.isArray(body.awards) && !look.includes('colors')) {
