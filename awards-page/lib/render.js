@@ -118,7 +118,8 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
           <ul class="noms">${a.nominations.map((n, j) => {
             const mine = badgesForNom(n);
             return `<li class="nom${mine.length ? ' has-badges' : ''}"><div class="nom-text">${n.category || n.won ? `<span class="cat">${esc(n.category)}${n.won ? ' <span class="won-tag">Winner</span>' : ''}</span>` : ''}<span class="who">${nomineeHtml(n)}</span>${n.models ? `<span class="models">${esc(n.models)}</span>` : ''}</div>${
-              mine.length ? `<div class="nom-badges">${mine.map(badgeImgCompact).join('')}</div>` : ''}</li>`;
+              mine.length ? `<div class="nom-badges">${mine.map(badgeImgCompact).join('')}</div>` : ''}${
+              n.voteUrl ? `<a class="btn btn-solid nom-vote open-only" href="${esc(n.voteUrl)}" target="_blank" rel="noopener" aria-label="${esc(['Vote', [n.category, n.nominee].filter(Boolean).join(', ')].filter(Boolean).join(': '))}">Vote</a>` : ''}</li>`;
           }).join('')}</ul>
         </div>` : '';
 
@@ -398,6 +399,7 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .nom-badges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none;max-width:60%}
 .nom-badges .badge-img{width:clamp(88px,10vw,128px);height:auto}
 .nom.has-badges{padding-block:10px}
+.nom .btn.nom-vote{flex:none;width:auto;min-height:44px;padding:0 20px;font-size:13px}
 .nom .cat{font-size:12px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
 .nom .who{font-weight:800;font-size:17px}
 .nom .who span{font-weight:600;color:var(--muted)}
@@ -545,6 +547,8 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
   .nom{padding:12px;gap:12px}
   .nom .cat{letter-spacing:.08em}
   .nom-badges .badge-img{width:72px}
+  .nom.has-badges:has(.nom-vote){flex-wrap:wrap}
+  .nom.has-badges .btn.nom-vote{flex:1 1 100%} /* text and badge first, then the button on its own line */
   .clock strong{font-size:26px}
   .is-many .is-tall{max-height:340px} /* two phone captures fit side by side */
   .is-stacked .step .shots,.is-stacked .step .shot-group{grid-column:1 / -1} /* full width, so its text stays readable */

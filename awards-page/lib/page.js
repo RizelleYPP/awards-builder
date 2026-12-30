@@ -311,6 +311,7 @@ function validateAward(a, i, many) {
       nominee: str(n?.nominee, 160, L(`Nomination ${j + 1} nominee`)),
       models: str(n?.models, 200, L(`Nomination ${j + 1} model names`)), // optional, for scene nominations
       note: str(n?.note, 500, L(`Nomination ${j + 1} note`)),
+      voteUrl: url(n?.voteUrl, L(`Nomination ${j + 1} voting link`), { optional: true }), // its own page on the ballot site
       won: !!n?.won, // shows a "Winner" tag on this nomination
     })),
     showSteps: a.showSteps !== false,

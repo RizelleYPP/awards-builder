@@ -112,3 +112,15 @@ test('the ballot button says "Cast your vote", whatever the award is called', ()
   const labels = [...renderPage(page).matchAll(/<a class="btn btn-solid open-only"[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
   assert.ok(labels.length && labels.every((t) => t === 'Cast your vote'), labels.join());
 });
+
+test('a nomination with its own voting link gets a Vote button', () => {
+  const page = defaults('my-page');
+  page.awards[0].nominations = [{ id: 'n1', category: 'Couple', nominee: 'A & B', voteUrl: 'https://example.com/vote/couple?a=1&b=2' }, { id: 'n2', category: 'Creator', nominee: 'C' }];
+  const saved = validate(page);
+  assert.equal(saved.awards[0].nominations[1].voteUrl, '');
+  const buttons = renderPage(saved).match(/<a class="btn btn-solid nom-vote open-only"[^>]*>Vote<\/a>/g);
+  assert.equal(buttons.length, 1);
+  assert.match(buttons[0], /href="https:\/\/example\.com\/vote\/couple\?a=1&amp;b=2" target="_blank" rel="noopener" aria-label="Vote: Couple, A &amp; B"/);
+  page.awards[0].nominations[0].voteUrl = 'javascript:alert(1)';
+  assert.throws(() => validate(page), /Nomination 1 voting link/);
+});
