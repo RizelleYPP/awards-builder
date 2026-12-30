@@ -533,7 +533,14 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
       const left = extra.max - list.length;
       return h('div', { class: 'field' },
         h('span', { class: 'field-label', id }, label),
-        list.map(({ src, nom }, i) => [h('div', { class: 'img-field' },
+        list.map(({ src, nom }, i) => h('div', { class: 'shot-item' },
+          noms.length > 1 || noms.some((n) => n.id === nom)
+            ? h('select', { id: `${id}-nom-${i}`, class: 'shot-nom', 'aria-label': `Which nomination is screenshot ${i + 1} for?`,
+                onchange: (e) => save(now().map((x, k) => (k === i ? { ...x, nom: e.target.value } : x))) },
+              h('option', { value: '' }, 'Not for one nomination'),
+              noms.map((n, k) => h('option', { value: n.id, selected: n.id === nom, 'data-nom-name': n.id }, nomName(n, k))))
+            : null,
+          h('div', { class: 'img-field' },
           h('div', { class: 'thumb' }, h('img', { src, alt: `Screenshot ${i + 1}` })),
           h('button', { class: 'btn btn-sm', type: 'button', 'aria-label': `Replace screenshot ${i + 1}`, onclick: async () => {
             const files = await chooseFiles();
@@ -543,13 +550,7 @@ function buildField(obj, path, label, type, extra = {}, fullPath = path) {
           } }, 'Replace'),
           list.length > 1 ? btn(`up-${i}`, '↑', `Move screenshot ${i + 1} up`, () => move(i, -1), i === 0) : null,
           list.length > 1 ? btn(`down-${i}`, '↓', `Move screenshot ${i + 1} down`, () => move(i, 1), i === list.length - 1) : null,
-          btn(`remove-${i}`, '✕', `Remove screenshot ${i + 1}`, () => save(now().filter((_, k) => k !== i)))),
-          noms.length > 1 || noms.some((n) => n.id === nom)
-            ? h('select', { id: `${id}-nom-${i}`, class: 'shot-nom', 'aria-label': `Which nomination is screenshot ${i + 1} for?`,
-                onchange: (e) => save(now().map((x, k) => (k === i ? { ...x, nom: e.target.value } : x))) },
-              h('option', { value: '' }, 'Not for one nomination'),
-              noms.map((n, k) => h('option', { value: n.id, selected: n.id === nom, 'data-nom-name': n.id }, nomName(n, k))))
-            : null]),
+          btn(`remove-${i}`, '✕', `Remove screenshot ${i + 1}`, () => save(now().filter((_, k) => k !== i)))))),
         noms.length > 1 && list.length ? h('small', {}, 'Choose the nomination each screenshot is for, and the page puts them in one row under its category and nominee.') : null,
         left > 0 ? h('div', { class: 'img-field' },
           list.length ? null : h('div', { class: 'thumb' }, 'None'),
