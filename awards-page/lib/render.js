@@ -104,7 +104,7 @@ function stepsLayout(steps, sizes) {
   return steps.some((st) => st.images.length) ? ' has-shots' : '';
 }
 
-function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {} }) {
+function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {}, countdownFirst = false }) {
   const deadline = deadlineInstant(a.deadline, a.timeZone);
   const closed = deadline && deadline <= new Date();
   const showSteps = a.showSteps !== false && a.steps.length > 0;
@@ -131,15 +131,7 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
       <ol class="steps${stepsLayout(a.steps, imageSizes)}">${a.steps.map((st) => `<li class="step"><p>${rich(st.text)}</p>${stepShots(st.images, a.nominations, imageSizes)}</li>`).join('')}</ol>
       <div class="panel-cta">${ballotBtn}</div>` : '';
 
-  return `<section class="award${closed ? ' is-closed' : ''}" id="${key}" style="${colorVars(a)}"
-    ${labelledByTab ? `role="tabpanel" aria-labelledby="pick-${key}"` : `aria-labelledby="${key}-h"`}${hidden ? ' hidden' : ''}><div class="wrap">
-    <div class="panel-head">
-      <h2 id="${key}-h">${esc(a.fullName)}</h2>
-      <span class="status open-only">Voting open</span><span class="status closed-only">Voting closed</span>
-    </div>
-    <div class="panel-grid">
-      ${noms}
-      <div class="card">
+  const countdown = `<div class="card countdown">
         <div class="eyebrow"><span class="open-only"><span class="soon-off">Time left to vote</span><span class="soon-on">Last day to vote</span></span><span class="closed-only txt">Thank you for voting</span></div>
         ${deadline ? `<div class="clock" role="timer" aria-label="Time left to vote" data-deadline="${deadline.toISOString()}">
           <div><strong>--</strong><small>Days</small></div><div><strong>--</strong><small>Hours</small></div>
@@ -147,7 +139,16 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
         <p class="deadline"><span class="open-only">Voting closes</span><span class="closed-only txt">Voting closed</span> <b>${esc(fmtDeadline(deadline, a.timeZone))}</b></p>`
         : `<p class="deadline">Vote on the official ballot while voting is open.</p>`}
         ${eachHasVote ? closedBtn : ballotBtn}
-      </div>
+      </div>`;
+
+  return `<section class="award${closed ? ' is-closed' : ''}" id="${key}" style="${colorVars(a)}"
+    ${labelledByTab ? `role="tabpanel" aria-labelledby="pick-${key}"` : `aria-labelledby="${key}-h"`}${hidden ? ' hidden' : ''}><div class="wrap">
+    <div class="panel-head">
+      <h2 id="${key}-h">${esc(a.fullName)}</h2>
+      <span class="status open-only">Voting open</span><span class="status closed-only">Voting closed</span>
+    </div>
+    <div class="panel-grid">
+      ${countdownFirst ? countdown + noms : noms + countdown}
     </div>
     ${steps}
   </div></section>`;
@@ -255,7 +256,8 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const many = awards.length > 1;
   const tabs = many && d.multi === 'tabs';
   const keys = awardKeys(awards);
-  const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`];
+  const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`, `cd-${d.countdownAlign}`];
+  if (['top', 'bottom'].includes(d.countdownPosition)) bodyClass.push('cd-row');
   const title = page.meta.pageTitle || pageName(page);
   // X keeps the first card it reads for a link for days. When the vote page itself is shared, the
   // link carries a short code of the card (title, text, picture), so a changed card is a new link
@@ -295,7 +297,7 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const topRow = placement === 'top' && pageBadges.length ? `<div class="badges-top" role="region" aria-label="Award badges">${badgeSlider(pageBadges)}</div>` : '';
   const footerRow = placement === 'footer' && pageBadges.length ? `<section class="badges badges-footer" aria-label="Award badges"><div class="wrap">${badgeSlider(pageBadges)}</div></section>` : '';
 
-  const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i > 0, labelledByTab: tabs, badges: badgesFor(a, i), imageSizes })).join('\n');
+  const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i > 0, labelledByTab: tabs, badges: badgesFor(a, i), imageSizes, countdownFirst: ['left', 'top'].includes(d.countdownPosition) })).join('\n');
 
   const shareStrip = !s.show ? '' : `<section class="share" aria-labelledby="share-h"><div class="wrap">
       <div><h2 id="share-h">${esc(s.title || 'Voted? Tell your followers')}</h2><p>${esc(s.blurb || `Every share sends more fans to ${many ? 'the ballots' : 'the ballot'}.`)}</p></div>
@@ -410,6 +412,14 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 .nom-link{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere}
 .nom-link:hover{color:var(--c)}
 .clock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-variant-numeric:tabular-nums}
+/* Design > Countdown: above or below the nominations, the box takes the whole row and the clock keeps a readable width. */
+.cd-row .panel-grid{grid-template-columns:minmax(0,1fr)}
+.cd-row .clock{width:100%;max-width:440px}
+.cd-center .countdown{text-align:center;justify-items:center}
+.cd-right .countdown{text-align:right;justify-items:end}
+.cd-center .countdown .clock,.cd-right .countdown .clock{width:100%}
+.cd-center .countdown .btn{justify-self:center}
+.cd-right .countdown .btn{justify-self:end}
 .clock div{background:var(--tile);border-radius:4px;padding:10px 4px;text-align:center}
 .clock strong{display:block;font-family:var(--font-display);font-size:30px;font-weight:var(--hw);line-height:1.1}
 .clock small{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}

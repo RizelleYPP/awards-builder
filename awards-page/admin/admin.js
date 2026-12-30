@@ -251,6 +251,10 @@ const SECTIONS = [
     ['design.multi', 'With 2 or more awards', 'choice', { options: [['tabs', 'One at a time'], ['stacked', 'All on the page']],
       help: 'One at a time: visitors pick an award with its button. All on the page: awards are shown one below the other, and the buttons jump to each.' }],
   ] },
+  { tab: 'design', title: 'Countdown timer', open: true, help: 'On phones and narrow screens, including a narrow preview, the two boxes stack: Left and Above put the countdown first, Right and Below put it second.', fields: [
+    ['design.countdownPosition', 'Position, next to the nominations', 'choice', { options: [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']] }],
+    ['design.countdownAlign', 'Alignment inside the box', 'choice', { options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
+  ] },
   { tab: 'design', title: 'Fonts', open: true, fields: [
     ['design.headingFont', 'Heading font', 'font', { role: 'heading' }],
     ['design.headingCase', 'Heading letters', 'choice', { options: [['upper', 'ALL CAPS'], ['normal', 'As typed']] }],

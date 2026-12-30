@@ -136,3 +136,18 @@ test('the countdown button goes only when two or more nominations all have a vot
   };
   assert.deepEqual([count(link, link), count(link, ''), count(link), count('', '')], [1, 2, 2, 2]);
 });
+
+test('the countdown box can sit on any side of the nominations and align its content', () => {
+  const look = (design) => {
+    const page = defaults('my-page');
+    page.awards[0].nominations = [{ id: 'n1', category: 'C', nominee: 'N' }];
+    Object.assign(page.design, design);
+    const html = renderPage(validate(page)), body = /<body class="([^"]*)"/.exec(html)[1].split(' ');
+    return [html.indexOf('class="card countdown"') < html.indexOf('<ul class="noms">'), body.includes('cd-row'), body.find((c) => /^cd-(left|center|right)$/.test(c))];
+  };
+  assert.deepEqual(look({}), [false, false, 'cd-left']); // as pages always looked
+  assert.deepEqual(look({ countdownPosition: 'left', countdownAlign: 'center' }), [true, false, 'cd-center']);
+  assert.deepEqual(look({ countdownPosition: 'top', countdownAlign: 'right' }), [true, true, 'cd-right']);
+  assert.deepEqual(look({ countdownPosition: 'bottom' }), [false, true, 'cd-left']);
+  assert.deepEqual(look({ countdownPosition: 'nope', countdownAlign: '"><script>' }), [false, false, 'cd-left']);
+});
