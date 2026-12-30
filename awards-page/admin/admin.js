@@ -251,9 +251,15 @@ const SECTIONS = [
     ['design.multi', 'With 2 or more awards', 'choice', { options: [['tabs', 'One at a time'], ['stacked', 'All on the page']],
       help: 'One at a time: visitors pick an award with its button. All on the page: awards are shown one below the other, and the buttons jump to each.' }],
   ] },
-  { tab: 'design', title: 'Countdown timer', open: true, help: 'The same for every award on this page. On phones and narrow screens, including a narrow preview, the two boxes stack: Left and Above put the countdown first, Right and Below put it second.', fields: [
-    ['design.countdownPosition', 'Position, next to the nominations', 'choice', { options: [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']] }],
-    ['design.countdownAlign', 'Alignment inside the box', 'choice', { options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
+  { tab: 'design', title: 'Timer & nominations', open: true, help: 'The same for every award on this page. On phones and narrow screens, including a narrow preview, the two boxes stack: Left and Above put the countdown first, Right and Below put it second.', fields: [
+    ['design.countdownPosition', 'Timer position, next to the nominations', 'choice', { options: [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']] }],
+    ['design.countdownAlign', 'Timer alignment, inside its box', 'choice', { options: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
+    ['design.countdownWidth', 'Timer width', 'choice', { options: [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']] }],
+    ['design.nominationsWidth', 'Nominations width', 'choice', { options: [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']], help: 'With the timer above or below, each box is centered at its width. With the timer to the left or right, the boxes share the row and the wider one gets more of it (click Hide above for a bigger preview). Phones always use the full width.' }],
+  ] },
+  { tab: 'design', title: 'Steps & footer alignment', open: true, help: 'Default follows the page\'s text alignment. The steps setting is the same for every award on this page.', fields: [
+    ['design.stepsAlign', 'Step by step guide', 'choice', { options: [['page', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
+    ['design.footerAlign', 'Footer (share strip and bottom badges)', 'choice', { options: [['page', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']] }],
   ] },
   { tab: 'design', title: 'Fonts', open: true, fields: [
     ['design.headingFont', 'Heading font', 'font', { role: 'heading' }],
@@ -778,10 +784,11 @@ function renderSections() {
   state.awardIdx = Math.min(Math.max(0, state.awardIdx), p.awards.length - 1);
   const secs = SECTIONS.filter((sec) => sec.tab === state.tab);
   // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status,
-  // and "Countdown timer" between Top of page and the awards.
+  // "Timer & nominations" between Top of page and the awards, and "Steps & footer alignment" right before the share strip.
   if (isSimple()) {
     secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
-    secs.splice(secs.findIndex((sec) => sec.award), 0, SECTIONS.find((sec) => sec.title === 'Countdown timer'));
+    secs.splice(secs.findIndex((sec) => sec.award), 0, SECTIONS.find((sec) => sec.title === 'Timer & nominations'));
+    secs.splice(secs.findIndex((sec) => sec.title === 'Share strip'), 0, SECTIONS.find((sec) => sec.title === 'Steps & footer alignment'));
   }
   const out = [];
   let group = null;
@@ -1632,7 +1639,7 @@ function historyControls() {
         options: [['keep', 'Keep the page'], ['only-history', 'Show only awards history']],
         help: hd.afterClose === 'only-history'
           ? 'Everything about voting for a closed award is removed. Once all awards have closed, the page shows only "Voting has closed" and the awards history lists you turned on above, or Our awards if none is on.'
-          : 'The page stays up, with "Voting closed" in place of the vote buttons and without the how-to-vote steps. Once all awards have closed, the title and message below replace the headline and intro.' }],
+          : 'The page stays up, with "Voting closed" in place of the vote buttons and without the how-to-vote steps. Once all awards have closed, the title and message below replace the headline and intro, and the share strip goes.' }],
       ['historyDisplay.closedTitle', 'Title once voting has closed', 'text', { when: () => hd.afterClose !== 'only-history' }],
       ['historyDisplay.closedMessage', 'Message once voting has closed', 'textarea', { when: () => hd.afterClose !== 'only-history' }],
     ]),

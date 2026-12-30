@@ -152,6 +152,33 @@ test('the countdown box can sit on any side of the nominations and align its con
   assert.deepEqual(look({ countdownPosition: 'nope', countdownAlign: '"><script>' }), [false, false, 'cd-left']);
 });
 
+test('the countdown and nominations boxes can be narrower', () => {
+  const look = (design, noms = [{ id: 'n1', category: 'C', nominee: 'N' }]) => {
+    const page = defaults('my-page');
+    page.awards[0].nominations = noms;
+    Object.assign(page.design, design);
+    return /<div class="panel-grid([^>]*)>/.exec(renderPage(validate(page)))[1];
+  };
+  assert.equal(look({}), '"'); // as pages always looked
+  assert.equal(look({ countdownWidth: '"><script>' }), '"');
+  assert.equal(look({ countdownPosition: 'top', countdownWidth: 'medium', nominationsWidth: 'wide' }), ' is-rows" style="--cdw:55%;--nw:75%;--cols:minmax(340px,55fr) minmax(340px,75fr)"');
+  assert.equal(look({ countdownWidth: 'narrow' }), ' is-cols" style="--cdw:40%;--nw:100%;--cols:minmax(340px,100fr) minmax(340px,40fr)"');
+  assert.match(look({ countdownWidth: 'narrow' }, []), /^ is-rows"/); // the countdown on its own
+});
+
+test('the steps and the bottom of the page follow the page alignment unless they have their own', () => {
+  const look = (design) => {
+    const page = defaults('my-page');
+    Object.assign(page.design, design);
+    return /<body class="([^"]*)"/.exec(renderPage(validate(page)))[1].split(' ').filter((c) => /^(steps|foot)-/.test(c)).join(' ');
+  };
+  assert.equal(look({}), '');
+  assert.equal(look({ align: 'center' }), 'steps-center foot-center'); // as pages always looked
+  assert.equal(look({ align: 'center', stepsAlign: 'left', footerAlign: 'right' }), 'steps-left foot-right');
+  assert.equal(look({ stepsAlign: 'right' }), 'steps-right');
+  assert.equal(look({ stepsAlign: '"><script>', footerAlign: 'nope' }), '');
+});
+
 test('small wording follows what the page has: a closing date or none', () => {
   const page = defaults('my-page');
   page.awards[0].deadline = '';
@@ -186,4 +213,20 @@ test('after voting closes, a page stays up without the awards history unless it 
   // Before the deadline nothing changes at the top.
   page.awards[0].deadline = '2099-01-01T10:00';
   assert.equal(look(undefined).title, page.hero.title);
+});
+
+test('with several awards, a page opens on one that is still open and asks for votes only while it can', () => {
+  const page = defaults('my-page');
+  const award = (id, deadline) => ({ ...page.awards[0], id, name: id, fullName: id, deadline, nominations: [{ id: 'n1', category: 'C', nominee: id }] });
+  const history = ['shut', 'open'].map((id) => ({ year: page.awards[0].year, show: id, category: 'C', title: id, result: 'won' }));
+  page.historyDisplay.show = true;
+  const look = (...deadlines) => {
+    page.awards = deadlines.map((d, i) => award(['shut', 'open'][i], d));
+    const html = renderPage(validate(page), { history });
+    return { shown: [...html.matchAll(/<section class="award[^>]*id="([^"]*)"[^>]*?( hidden)?>/g)].filter((m) => !m[2]).map((m) => m[1]).join(), picked: /id="pick-([^"]*)"[^>]*aria-selected="true"/.exec(html)[1],
+      closedButtons: (html.match(/class="pick is-closed"/g) || []).length, mainClosed: html.includes('<main class="is-closed">'), listed: [...html.matchAll(/class="hist-title">([^<]*)/g)].map((m) => m[1]).join() };
+  };
+  assert.deepEqual(look('2020-01-01T10:00', '2099-01-01T10:00'), { shown: 'open', picked: 'open', closedButtons: 1, mainClosed: false, listed: 'shut' });
+  assert.deepEqual(look('2020-01-01T10:00', '2020-01-01T10:00'), { shown: 'shut', picked: 'shut', closedButtons: 2, mainClosed: true, listed: 'shut,open' });
+  assert.match(renderPage(validate(page)), /<section class="share open-only"/);
 });

@@ -8,6 +8,7 @@ const { deadlineInstant, designOf, fontsUrl, pageName, FONTS } = require('./page
 const SIZE = { s: 0.85, m: 1, l: 1.18 };
 const WIDTH = { narrow: '960px', normal: '1200px', wide: '1440px' };
 const SPACE = { compact: 0.7, normal: 1, roomy: 1.35 };
+const BOX = { full: 100, wide: 75, medium: 55, narrow: 40 }; // countdown and nominations boxes, in %
 // Font names come from a fixed list, so they are safe to put in CSS.
 const fontStack = (name) => `"${name}",${FONTS[name].fallback}`;
 
@@ -104,7 +105,7 @@ function stepsLayout(steps, sizes) {
   return steps.some((st) => st.images.length) ? ' has-shots' : '';
 }
 
-function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {}, countdownFirst = false, forceClosed = false }) {
+function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes = {}, countdownFirst = false, boxesInRows = false, widths = { countdown: 100, nominations: 100 }, forceClosed = false }) {
   const deadline = deadlineInstant(a.deadline, a.timeZone);
   const closed = forceClosed || (deadline && deadline <= new Date());
   const showSteps = a.showSteps !== false && a.steps.length > 0;
@@ -142,13 +143,20 @@ function awardSection(a, key, { hidden, labelledByTab, badges = [], imageSizes =
         ${eachHasVote ? closedBtn : ballotBtn}
       </div>`;
 
+  // Widths in percent. Boxes one above the other are that wide and centered; side by side they share the row in that proportion.
+  let grid = 'class="panel-grid"';
+  if (widths.countdown < 100 || widths.nominations < 100) {
+    const cols = (countdownFirst ? [widths.countdown, widths.nominations] : [widths.nominations, widths.countdown]).map((w) => `minmax(340px,${w}fr)`).join(' ');
+    grid = `class="panel-grid ${boxesInRows || !noms ? 'is-rows' : 'is-cols'}" style="--cdw:${widths.countdown}%;--nw:${widths.nominations}%;--cols:${cols}"`;
+  }
+
   return `<section class="award${closed ? ' is-closed' : ''}" id="${key}" style="${colorVars(a)}"
     ${labelledByTab ? `role="tabpanel" aria-labelledby="pick-${key}"` : `aria-labelledby="${key}-h"`}${hidden ? ' hidden' : ''}><div class="wrap">
     <div class="panel-head">
       <h2 id="${key}-h">${esc(a.fullName)}</h2>
       <span class="status open-only">Voting open</span><span class="status closed-only">Voting closed</span>
     </div>
-    <div class="panel-grid">
+    <div ${grid}>
       ${countdownFirst ? countdown + noms : noms + countdown}
     </div>
     ${steps}
@@ -248,10 +256,10 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const awards = hideClosed ? page.awards.filter((a) => !isClosed(a)) : page.awards;
   const historyOnly = hideClosed && awards.length === 0;
   let hist = historyFor(page, history);
-  // This page's own nominations are already in each award's box while it's on the page, so leave them out of the history.
+  // This page's own nominations are already in each award's box, so leave them out of the history while voting is open.
   if (hd.hideCurrent !== false && awards.length) {
     const key = (e) => [e.year, e.show, e.category, e.title].map((x) => String(x || '').trim().toLowerCase()).join('|');
-    const onPage = new Set(awards.flatMap((a) => (a.nominations || []).map((n) => key({ year: a.year, show: a.fullName || a.name, category: n.category, title: n.nominee }))));
+    const onPage = new Set(awards.filter((a) => !isClosed(a)).flatMap((a) => (a.nominations || []).map((n) => key({ year: a.year, show: a.fullName || a.name, category: n.category, title: n.nominee }))));
     hist = hist.filter((e) => !onPage.has(key(e)));
   }
   const keptClosed = !hideClosed && awards.every(isClosed);
@@ -262,7 +270,13 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const many = awards.length > 1;
   const tabs = many && d.multi === 'tabs';
   const keys = awardKeys(awards);
+  const first = Math.max(0, awards.findIndex((a) => !isClosed(a))); // the award shown first: one that's still open, if any
   const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`, `cd-${d.countdownAlign}`];
+  // The steps and the bottom of the page follow the page's alignment unless they have their own.
+  for (const [cls, own] of [['steps', d.stepsAlign], ['foot', d.footerAlign]]) {
+    if (own !== 'page') bodyClass.push(`${cls}-${own}`);
+    else if (d.align === 'center') bodyClass.push(`${cls}-center`);
+  }
   if (['top', 'bottom'].includes(d.countdownPosition)) bodyClass.push('cd-row');
   const title = page.meta.pageTitle || pageName(page);
   // X keeps the first card it reads for a link for days. When the vote page itself is shared, the
@@ -283,15 +297,15 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
 
   // Award picker (2+ awards only)
   const picker = !many ? '' : `<div class="picker" ${tabs ? 'role="tablist"' : 'role="group"'} aria-label="Choose an award">${
-    awards.map((a, i) => `<button type="button" class="pick" id="pick-${keys[i]}" data-award="${keys[i]}" aria-controls="${keys[i]}" style="${colorVars(a)}"
-      ${tabs ? `role="tab" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"` : `aria-pressed="${i === 0}"`}>${
-        a.buttonLogo ? `<img class="pick-logo" src="${esc(a.buttonLogo)}" alt="">` : ''}<span>Vote on ${esc(a.name)}</span></button>`).join('')
+    awards.map((a, i) => `<button type="button" class="pick${isClosed(a) ? ' is-closed' : ''}" id="pick-${keys[i]}" data-award="${keys[i]}" aria-controls="${keys[i]}" style="${colorVars(a)}"
+      ${tabs ? `role="tab" aria-selected="${i === first}" tabindex="${i === first ? 0 : -1}"` : `aria-pressed="${i === first}"`}>${
+        a.buttonLogo ? `<img class="pick-logo" src="${esc(a.buttonLogo)}" alt="">` : ''}<span><span class="open-only">Vote on </span>${esc(a.name)}<span class="closed-only txt">: voting closed</span></span></button>`).join('')
   }</div>
-      <p class="pick-hint">${tabs ? 'Pick an award to see its nominations and how to vote.' : 'Pick an award to jump to its section below.'}</p>`;
+      <p class="pick-hint">${tabs ? 'Pick an award to see its nominations<span class="open-only"> and how to vote</span>.' : 'Pick an award to jump to its section below.'}</p>`;
 
-  const emblems = awards.map((a, i) => `<div class="emblem" data-award="${keys[i]}" style="${colorVars(a)}"${i ? ' hidden' : ''}>${emblemHtml(a)}</div>`).join('')
+  const emblems = awards.map((a, i) => `<div class="emblem" data-award="${keys[i]}" style="${colorVars(a)}"${i === first ? '' : ' hidden'}>${emblemHtml(a)}</div>`).join('')
     // dots for the automatic logo slider (shown by the script when 2+ awards are still open)
-    + (many ? `<div class="emblem-dots" hidden>${awards.map((a, i) => `<button type="button" class="emblem-dot" data-award="${keys[i]}" style="${colorVars(a)}" aria-label="Show the ${esc(a.name)} logo" aria-current="${i === 0}"></button>`).join('')}</div>` : '');
+    + (many ? `<div class="emblem-dots" hidden>${awards.map((a, i) => `<button type="button" class="emblem-dot" data-award="${keys[i]}" style="${colorVars(a)}" aria-label="Show the ${esc(a.name)} logo" aria-current="${i === first}"></button>`).join('')}</div>` : '');
 
   // Badges switched on in the Badges tab. Where they go is a page setting:
   // top (in the top section, under the headline), award (inside each award's section) or footer (bottom of the page).
@@ -303,9 +317,9 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const topRow = placement === 'top' && pageBadges.length ? `<div class="badges-top" role="region" aria-label="Award badges">${badgeSlider(pageBadges)}</div>` : '';
   const footerRow = placement === 'footer' && pageBadges.length ? `<section class="badges badges-footer" aria-label="Award badges"><div class="wrap">${badgeSlider(pageBadges)}</div></section>` : '';
 
-  const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i > 0, labelledByTab: tabs, badges: badgesFor(a, i), imageSizes, forceClosed, countdownFirst: ['left', 'top'].includes(d.countdownPosition) })).join('\n');
+  const sections = awards.map((a, i) => awardSection(a, keys[i], { hidden: tabs && i !== first, labelledByTab: tabs, badges: badgesFor(a, i), imageSizes, forceClosed, countdownFirst: ['left', 'top'].includes(d.countdownPosition), boxesInRows: ['top', 'bottom'].includes(d.countdownPosition), widths: { countdown: BOX[d.countdownWidth], nominations: BOX[d.nominationsWidth] } })).join('\n');
 
-  const shareStrip = !s.show ? '' : `<section class="share" aria-labelledby="share-h"><div class="wrap">
+  const shareStrip = !s.show ? '' : `<section class="share open-only" aria-labelledby="share-h"><div class="wrap">
       <div><h2 id="share-h">${esc(s.title || 'Voted? Tell your followers')}</h2><p>${esc(s.blurb || `Every share sends more fans to ${many ? 'the ballots' : 'the ballot'}.`)}</p></div>
       <div class="share-actions">
         <a class="btn btn-solid" href="${esc(xHref)}" target="_blank" rel="noopener">Share on X</a>
@@ -421,6 +435,13 @@ header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(saf
 /* Design > Countdown: above or below the nominations (or without any), the box takes the whole row and the clock keeps a readable width. */
 .cd-row .panel-grid{grid-template-columns:minmax(0,1fr)}
 .cd-row .clock,.countdown:only-child .clock{width:100%;max-width:440px}
+/* Chosen widths. Where there's little room (phones), the boxes keep the full width. */
+.award>.wrap:has(>.is-rows,>.is-cols){container-type:inline-size}
+@container (min-width:500px){
+  .is-rows>.card{justify-self:center;width:max(var(--nw),340px)}
+  .is-rows>.countdown{width:max(var(--cdw),340px)}
+}
+@container (min-width:824px){.is-cols{grid-template-columns:var(--cols)}}
 .cd-center .countdown{text-align:center;justify-items:center}
 .cd-right .countdown{text-align:right;justify-items:end}
 .cd-center .countdown .clock,.cd-right .countdown .clock{width:100%}
@@ -519,9 +540,9 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 .badge-row::-webkit-scrollbar{display:none}
 .badge-row:focus-visible{outline:3px solid var(--c);outline-offset:4px;border-radius:4px}
 .badge-img{flex:none;width:clamp(130px,26vw,230px);height:auto;scroll-snap-align:start}
-/* centered pages: center the badges when they all fit, without hiding the first ones when they don't */
-.align-center .badge-img:first-child{margin-left:auto}
-.align-center .badge-img:last-child{margin-right:auto}
+/* center (or right-align) the badges when they all fit, without hiding the first ones when they don't */
+.align-center :is(.badges-top,.award-badges) .badge-img:first-child,:is(.foot-center,.foot-right) .badges-footer .badge-img:first-child{margin-left:auto}
+.align-center :is(.badges-top,.award-badges) .badge-img:last-child,.foot-center .badges-footer .badge-img:last-child{margin-right:auto}
 .slide-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:1;width:44px;height:44px;border-radius:50%;
   border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--text);
   font:400 30px/1 var(--font-body);display:grid;place-items:center;padding:0 0 4px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35)}
@@ -542,13 +563,29 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 /* Centered alignment */
 .align-center .hero-text{justify-items:center;text-align:center}
 .align-center .hero p{margin-inline:auto}
-.align-center .picker,.align-center .panel-head,.align-center .panel-cta,.align-center .share-actions{justify-content:center}
-.align-center .award>.wrap>.eyebrow,.align-center .how-h{text-align:center}
-.align-center .step{justify-items:center;text-align:center}
-.align-center .is-stacked .step{grid-template-columns:minmax(0,1fr)}
-.align-center .is-stacked .step>*,.align-center .is-stacked .step::before{grid-column:1}
-.align-center .shots{justify-content:center}
-.align-center .share .wrap{flex-direction:column;justify-content:center;text-align:center}
+.align-center .picker,.align-center .panel-head{justify-content:center}
+
+/* Step by step guide: its own alignment, or the page's */
+.steps-center .award>.wrap>.eyebrow,.steps-center .how-h{text-align:center}
+.steps-center .panel-cta,.steps-center .shots{justify-content:center}
+.steps-center .step{justify-items:center;text-align:center}
+.steps-center .is-stacked .step{grid-template-columns:minmax(0,1fr)}
+.steps-center .is-stacked .step>*,.steps-center .is-stacked .step::before{grid-column:1}
+.steps-right .award>.wrap>.eyebrow,.steps-right .how-h{text-align:right}
+.steps-right .panel-cta,.steps-right .shots{justify-content:flex-end}
+.steps-right .step{justify-items:end;text-align:right}
+.steps-right .is-stacked .step{grid-template-columns:minmax(0,1fr) 56px} /* the number moves to the right edge */
+.steps-right .is-stacked .step>*{grid-column:1}
+.steps-right .is-stacked .step::before{grid-column:2}
+.steps-right .is-stacked .step::before,.steps-right .is-stacked .step>p{grid-row:1}
+
+/* Bottom of the page (share strip): text and buttons together on one side. Without a choice, a left-aligned page has them side by side. */
+:is(.foot-left,.foot-center,.foot-right) .share .wrap{flex-direction:column;justify-content:center}
+.foot-left .share .wrap{align-items:flex-start}
+.foot-center .share .wrap{text-align:center}
+.foot-center .share-actions{justify-content:center}
+.foot-right .share .wrap{align-items:flex-end;text-align:right}
+.foot-right .share-actions{justify-content:flex-end}
 /* Under 24 hours left: the countdown takes the award color */
 .soon-on{display:none}
 .is-soon .soon-off{display:none}
@@ -585,7 +622,7 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 </head>
 <body class="${bodyClass.join(' ')}${historyOnly ? ' history-only' : ''}" data-multi="${tabs ? 'tabs' : 'stacked'}" data-after-close="${hideClosed ? 'history' : 'keep'}">
 ${header}
-<main>
+<main${keptClosed ? ' class="is-closed"' : ''}>
   ${historyOnly ? `<section class="hero closed-hero"><div class="wrap"><div class="hero-text">
       ${hero.eyebrow ? `<div class="eyebrow">${esc(hero.eyebrow)}</div>` : ''}
       <h1>Voting has closed</h1>
@@ -686,6 +723,7 @@ ${header}
     if(msg&&!p){p=document.createElement('p');p.className='hero-intro';h.after(p);}
     if(p){p.textContent=msg;p.hidden=!msg;}
     top.removeAttribute('data-closed-title');
+    document.querySelector('main').classList.add('is-closed'); // hides the share strip, which asks for votes
   }
 
   // Countdowns, one per award. When one ends, that award switches to "Voting closed".
@@ -695,7 +733,7 @@ ${header}
     var tick=function(){
       var ms=end-Date.now();
       if(ms>0)ran=true;
-      if(ms<=0){section.classList.add('is-closed');allClosed();
+      if(ms<=0){section.classList.add('is-closed');var pick=document.getElementById('pick-'+section.id);if(pick)pick.classList.add('is-closed');allClosed();
         // voting just closed: show the page without it (after a moment, so it isn't abrupt). If it had already ended when
         // the page opened, this clock runs ahead of the server's: wait longer each time, and give up after two minutes.
         if(document.body.getAttribute('data-after-close')==='history'&&!window.__reloading&&(ran||ms>-120000)){window.__reloading=true;setTimeout(function(){location.reload();},ran?2500:2500-ms);}

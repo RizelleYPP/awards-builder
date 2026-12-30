@@ -66,6 +66,8 @@ test('a Simple mode account can save a matched look, and nothing else from the D
     const moved = await put({ design: { ...wanted.design, countdownPosition: 'top', countdownAlign: 'center', width: 'wide' } });
     assert.deepEqual(moved.design, { ...all.design, countdownPosition: 'top', countdownAlign: 'center' });
     assert.deepEqual((await put({ design: undefined })).design, moved.design); // a save without them changes nothing
+    const aligned = await put({ design: { stepsAlign: 'right', footerAlign: 'center', countdownWidth: 'medium', nominationsWidth: 'wide', width: 'wide' } });
+    assert.deepEqual(aligned.design, { ...moved.design, stepsAlign: 'right', footerAlign: 'center', countdownWidth: 'medium', nominationsWidth: 'wide' });
     assert.equal((await put({ design: { countdownPosition: 'nope' } })).design.countdownPosition, 'right');
 
     // A template's badge gets its drawn picture saved, but its settings can't be changed, and a saved picture stays.

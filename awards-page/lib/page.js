@@ -49,6 +49,10 @@ const DESIGN_OPTIONS = {
   multi: ['tabs', 'stacked'],   // 2+ awards: one at a time (tabs) or all one below the other
   countdownPosition: ['right', 'left', 'top', 'bottom'], // the countdown box: beside, above or below the nominations
   countdownAlign: ['left', 'center', 'right'],           // what's inside the countdown box
+  countdownWidth: ['full', 'wide', 'medium', 'narrow'],   // how wide the countdown and nominations boxes are
+  nominationsWidth: ['full', 'wide', 'medium', 'narrow'],
+  stepsAlign: ['page', 'left', 'center', 'right'],       // the step by step guide ('page' = follows `align`)
+  footerAlign: ['page', 'left', 'center', 'right'],      // the bottom of the page: share strip and bottom badges
   badgePlacement: ['top', 'award', 'footer'], // badges: under the top section, inside each award, or at the bottom
 };
 const DESIGN_DEFAULTS = Object.fromEntries(Object.entries(DESIGN_OPTIONS).map(([k, v]) => [k, v[0]]));
