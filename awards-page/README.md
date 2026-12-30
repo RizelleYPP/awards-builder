@@ -48,7 +48,7 @@ Admins add more people on the **Users** screen (sidebar):
 
 **Simple and Advanced mode**
 
-- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status, and **Timer & nominations** (the countdown box's position and alignment, and the width of both boxes), which sits between **Top of page** and **Awards on this page**, and **Steps & footer alignment** (two sections of the Design tab in one), which sits right above **Share strip**.
+- **Simple** shows only a page's **Fields** tab: link and status, top of page, awards, nominations, how to vote and the share strip, plus **Match a site's look** (copies a site's colors, fonts, logo and tab icon), which sits right after Link & status. All other design settings are in Advanced only.
 - **Advanced** adds the **Design** and **History** tabs and the **Badges** screen.
 - Admins always have Advanced. For each User, an admin ticks **Advanced mode** on the Users screen (or when adding the account); without it they only get Simple.
 - Anyone allowed Advanced can switch between the two with **Simple / Advanced** at the top right (remembered in each browser).
@@ -103,15 +103,16 @@ Grouped into what applies to the whole page, then the parts of the page in the o
 - **Match a site's look**: paste a site's address and click **Match look**. The builder's server reads that page and its main stylesheets (public `http`/`https` sites only, normal ports, a few seconds' limit) and fills in, for each box ticked: **Colors (page and awards)** (background, cards, text, secondary text, and an accent that stands out from the background; the accent also replaces every award's color, so a template's own colors don't stay behind), **Fonts** (the site's heading and body fonts if they're in the font list, otherwise the closest one; and ALL CAPS headings if the site uses them), **Logo in the header** (saved to Assets › Logos, header turned on, logo linked to the site), **Browser tab icon** (the site's own favicon, saved to Assets › Logos; the sharpest one it offers, and `.ico` files are turned into PNG). Like a browser, the site's own CSS wins over a framework loaded before it (Bootstrap's default blue is ignored in favour of the site's most-used colour), and dark-mode and print styles are skipped. It never copies the site's CSS, so the layout stays the same. A note lists what changed; nothing is saved until you click Save. Results are a best guess: sites that block automatic reading or build their look with JavaScript may give little. **Undo match** puts back the look from before matching, until you open another page. In Simple mode this section is on the Fields tab.
 - **Colors**: the page's background, cards, text, secondary text, page accent and share button text; then each award's own color and the text color on its buttons
 - **Fonts**: heading font (18 Google Fonts), all caps or as typed, heading size (small / medium / large), body font (10 Google Fonts)
-- **Page layout**: text left or centered; page width (narrow / normal / wide); spacing between sections (compact / normal / roomy); and, on pages with 2 or more awards, **Showing the awards**: *One at a time* (visitors pick an award with its button at the top) or *All on the page* (awards one below the other; the buttons jump to each). Direct links like `/vote/<link-name>#<award-short-name>` open a page with that award selected.
+- **Page layout**: page width (narrow / normal / wide); spacing between sections (compact / normal / roomy); and, on pages with 2 or more awards, **Showing the awards**: *One at a time* (visitors pick an award with its button at the top) or *All on the page* (awards one below the other; the buttons jump to each). Direct links like `/vote/<link-name>#<award-short-name>` open a page with that award selected.
 
 *Sections, top to bottom*
 
-- **Header**: off by default (apps usually have their own); optional logo
-- **Award logo**: on the right, left, centered above the text, or hidden
-- **Timer & nominations**: the countdown box to the left or right of the nominations, or above or below them; its heading, clock, date and button aligned left, center or right. **Timer width** and **Nominations width**: full, wide (75%), medium (55%) or narrow (40%). One above the other, each box is centered at its width; side by side, they share the row in that proportion. Phones always use the full width
-- **Step by step guide**: aligned left, center or right. *Default* follows the page's text alignment
-- **Footer**: the share strip, and badges placed at the bottom, aligned left, center or right. *Default* follows the page's text alignment
+- **Header**: off by default (apps usually have their own); optional logo, on the left, in the center or on the right
+- **Headline & award logo**: the headline left or centered (this also moves the award titles and buttons, and any badges next to them); the award logo on the right, left, centered above the text, or hidden
+- **Timer**: the countdown box to the left or right of the nominations, or above or below them; its heading, clock, date and button aligned left, center or right; and its box width
+- **Nominations**: the box width. Both widths are full, wide (75%), medium (55%) or narrow (40%). One above the other, each box is centered at its width; side by side, they share the row in that proportion. Phones always use the full width
+- **Step by step guide**: aligned left, center or right. *Default* follows the headline's alignment
+- **Footer**: the share strip, and badges placed at the bottom, aligned left, center or right. *Default* follows the headline's alignment
 
 **Awards history** (sidebar, shared by every page)
 

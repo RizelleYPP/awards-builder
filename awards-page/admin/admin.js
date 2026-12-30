@@ -196,6 +196,7 @@ const PAGE_WIDTHS = [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide'
 const BOX_WIDTHS = [['full', 'Full'], ['wide', 'Wide'], ['medium', 'Medium'], ['narrow', 'Narrow']];
 const LOGO_PLACES = [['right', 'Right'], ['left', 'Left'], ['center', 'Center'], ['none', 'Hidden']];
 const TIMER_PLACES = [['left', 'Left'], ['right', 'Right'], ['top', 'Above'], ['bottom', 'Below']];
+const BOX_WIDTH_HELP = 'With the timer to the left or right, the wider box gets more of the row (click Hide above for a bigger preview). On phones the boxes stack at full width.';
 const optionName = (options, value) => options.find(([v]) => v === value)?.[1] || '';
 
 const SECTIONS = [
@@ -251,7 +252,7 @@ const SECTIONS = [
   ] },
 
   // The Design tab: first what applies to the whole page, then each part of the page in the order it appears there.
-  // The sections start closed, with their current setting next to the title. (`open` is for Simple mode, which shows some of them.)
+  // The sections start closed, with their current setting next to the title. (`open` is for Simple mode, which has Match a site's look too.)
   { tab: 'design', group: 'Whole page', title: 'Match a site\'s look', open: true, kind: 'site-style',
     help: 'Paste a site\'s address to use its colors, fonts, logo and browser tab icon on this page. The layout stays the same. Check the preview, then Save.' },
   { tab: 'design', group: 'Whole page', title: 'Colors', kind: 'colors', swatches: (p) => [p.theme.background, p.theme.surface, p.theme.text, p.theme.accent, ...p.awards.map((a) => a.color)], fields: [
@@ -265,8 +266,7 @@ const SECTIONS = [
     ['design.headingSize', 'Heading size', 'choice', { options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] }],
     ['design.bodyFont', 'Body font', 'font', { role: 'body' }],
   ] },
-  { tab: 'design', group: 'Whole page', title: 'Page layout', status: ({ design: d }) => [`${optionName(ALIGN, d.align)}, ${optionName(PAGE_WIDTHS, d.width).toLowerCase()} width`, 'off'], fields: [
-    ['design.align', 'Text alignment', 'choice', { options: ALIGN.slice(0, 2) }],
+  { tab: 'design', group: 'Whole page', title: 'Page layout', status: (p) => [`${optionName(PAGE_WIDTHS, p.design.width)} width`, 'off'], fields: [
     ['design.width', 'Page width', 'choice', { options: PAGE_WIDTHS }],
     ['design.spacing', 'Spacing between sections', 'choice', { options: [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']] }],
     ['design.multi', 'Showing the awards', 'choice', { when: (p) => p.awards.length > 1, options: [['tabs', 'One at a time'], ['stacked', 'All on the page']],
@@ -275,30 +275,26 @@ const SECTIONS = [
   { tab: 'design', group: 'Sections, top to bottom', title: 'Header', status: (p) => p.header?.show ? 'On' : ['Off', 'off'], help: 'Most apps show their own header, so this is off by default.', fields: [
     ['header.show', 'Show a header bar', 'toggle'],
     ['header.logo', 'Site logo', 'image'],
+    ['design.headerAlign', 'Logo alignment', 'choice', { options: ALIGN, spoken: 'Header logo alignment' }],
     ['header.logoLink', 'Logo links to (optional)', 'url'],
   ] },
-  { tab: 'design', group: 'Sections, top to bottom', title: 'Award logo', status: (p) => [optionName(LOGO_PLACES, p.design.heroLayout), 'off'], fields: [
-    ['design.heroLayout', 'Position, next to the headline', 'choice', { options: LOGO_PLACES }],
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Headline & award logo', status: (p) => [optionName(ALIGN, p.design.align), 'off'], fields: [
+    ['design.align', 'Headline alignment', 'choice', { options: ALIGN.slice(0, 2), help: 'Also moves the award titles and buttons, and any badges next to them.' }],
+    ['design.heroLayout', 'Award logo position', 'choice', { options: LOGO_PLACES }],
   ] },
-  { tab: 'design', group: 'Sections, top to bottom', title: 'Timer & nominations', open: true, status: (p) => [`Timer ${optionName(TIMER_PLACES, p.design.countdownPosition).toLowerCase()}`, 'off'], fields: [
-    ['sub', 'Timer'],
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Timer', status: (p) => [optionName(TIMER_PLACES, p.design.countdownPosition), 'off'], fields: [
     ['design.countdownPosition', 'Position, next to the nominations', 'choice', { options: TIMER_PLACES }],
-    ['design.countdownAlign', 'Alignment inside the box', 'choice', { options: ALIGN }],
-    ['design.countdownWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Timer box width' }],
-    ['sub', 'Nominations'],
-    ['design.nominationsWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Nominations box width',
-      help: 'Timer to the left or right: the wider box gets more of the row (click Hide above for a bigger preview). On phones the boxes stack at full width.' }],
+    ['design.countdownAlign', 'Alignment inside the box', 'choice', { options: ALIGN, spoken: 'Timer alignment inside the box' }],
+    ['design.countdownWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Timer box width', help: BOX_WIDTH_HELP }],
+  ] },
+  { tab: 'design', group: 'Sections, top to bottom', title: 'Nominations', status: (p) => [`${optionName(BOX_WIDTHS, p.design.nominationsWidth)} width`, 'off'], fields: [
+    ['design.nominationsWidth', 'Box width', 'choice', { options: BOX_WIDTHS, spoken: 'Nominations box width', help: BOX_WIDTH_HELP }],
   ] },
   { tab: 'design', group: 'Sections, top to bottom', title: 'Step by step guide', status: (p) => [optionName(OWN_ALIGN, p.design.stepsAlign), 'off'], fields: [
-    ['design.stepsAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Step by step guide alignment', help: 'Default follows the page\'s text alignment.' }],
+    ['design.stepsAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Step by step guide alignment', help: 'Default follows the headline\'s alignment.' }],
   ] },
   { tab: 'design', group: 'Sections, top to bottom', title: 'Footer', status: (p) => [optionName(OWN_ALIGN, p.design.footerAlign), 'off'], fields: [
-    ['design.footerAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Footer alignment', help: 'For the share strip, and badges placed at the bottom. Default follows the page\'s text alignment.' }],
-  ] },
-  // Simple mode has the two alignments together, in one section on the Fields tab.
-  { tab: 'simple', title: 'Steps & footer alignment', open: true, help: 'Default follows the page\'s text alignment. The steps setting is the same for every award on this page.', fields: [
-    ['design.stepsAlign', 'Step by step guide', 'choice', { options: OWN_ALIGN }],
-    ['design.footerAlign', 'Footer (share strip and bottom badges)', 'choice', { options: OWN_ALIGN }],
+    ['design.footerAlign', 'Alignment', 'choice', { options: OWN_ALIGN, spoken: 'Footer alignment', help: 'For the share strip, and badges placed at the bottom. Default follows the headline\'s alignment.' }],
   ] },
 ];
 
@@ -620,7 +616,7 @@ function refreshLabels() {
     if (i >= 0) el.textContent = nomName(noms[i], i);
   });
   document.querySelectorAll('[data-sec-status]').forEach((el) => {
-    const sec = SECTIONS.find((s) => s.title === el.dataset.secStatus);
+    const sec = SECTIONS[el.dataset.secStatus]; // by number: two tabs can have a section with the same title
     if (!sec?.status) return;
     const obj = sec.award ? state.page.awards[state.awardIdx] : state.page;
     const [text, tone] = [].concat(sec.status(obj));
@@ -807,13 +803,8 @@ function renderSections() {
   const p = state.page;
   state.awardIdx = Math.min(Math.max(0, state.awardIdx), p.awards.length - 1);
   const secs = SECTIONS.filter((sec) => sec.tab === state.tab);
-  // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status,
-  // "Timer & nominations" between Top of page and the awards, and "Steps & footer alignment" right before the share strip.
-  if (isSimple()) {
-    secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
-    secs.splice(secs.findIndex((sec) => sec.award), 0, SECTIONS.find((sec) => sec.title === 'Timer & nominations'));
-    secs.splice(secs.findIndex((sec) => sec.title === 'Share strip'), 0, SECTIONS.find((sec) => sec.title === 'Steps & footer alignment'));
-  }
+  // Simple mode has no Design tab, so "Match a site's look" sits on the Fields tab, right after Link & status.
+  if (isSimple()) secs.splice(1, 0, SECTIONS.find((sec) => sec.kind === 'site-style'));
   const out = [];
   let group = null, heading = null;
   for (const sec of secs) {
@@ -862,7 +853,7 @@ function renderSection(sec) {
   const key = sec.tab === 'design' && !isSimple() ? 'design:' + sec.title : sec.title; // open or closed is remembered per mode
   const d = h('details', { class: 'sec', open: openSections.has(key) },
     h('summary', {}, h('span', { class: 'sec-title' }, sec.title),
-      sec.status ? h('span', { class: 'sec-status' + (tone === 'off' ? ' is-off' : ''), 'data-sec-status': sec.title }, statusText) : null,
+      sec.status ? h('span', { class: 'sec-status' + (tone === 'off' ? ' is-off' : ''), 'data-sec-status': SECTIONS.indexOf(sec) }, statusText) : null,
       sec.swatches ? h('span', { class: 'sec-swatches', 'aria-hidden': 'true', 'data-sec-swatches': sec.title }, sec.swatches(p).map(swatch)) : null),
     h('div', { class: 'sec-body' }, sec.help && !(sec.toggle && !getPath(obj, sec.toggle[0])) ? h('p', { class: 'sec-help' }, sec.help) : null, body));
   d.addEventListener('toggle', () => { d.open ? openSections.add(key) : openSections.delete(key); rememberSection(key, d.open); });

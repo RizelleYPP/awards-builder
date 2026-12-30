@@ -272,7 +272,8 @@ function renderPage(page, { publicUrl = '', preview = false, history = [], force
   const keys = awardKeys(awards);
   const first = Math.max(0, awards.findIndex((a) => !isClosed(a))); // the award shown first: one that's still open, if any
   const bodyClass = [`align-${d.align}`, `hero-${d.heroLayout}`, `case-${d.headingCase}`, `cd-${d.countdownAlign}`];
-  // The steps and the bottom of the page follow the page's alignment unless they have their own.
+  if (d.headerAlign !== 'left') bodyClass.push(`head-${d.headerAlign}`);
+  // The steps and the bottom of the page follow the headline's alignment unless they have their own.
   for (const [cls, own] of [['steps', d.stepsAlign], ['foot', d.footerAlign]]) {
     if (own !== 'page') bodyClass.push(`${cls}-${own}`);
     else if (d.align === 'center') bodyClass.push(`${cls}-center`);
@@ -373,6 +374,8 @@ h1,h2,h3{font-family:var(--font-display);font-weight:var(--hw);letter-spacing:.0
 .is-closed p.closed-only,.is-closed span.closed-only.txt{display:inline!important}
 header{border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;min-height:72px;padding-top:env(safe-area-inset-top,0px)}
+.head-center header .wrap{justify-content:center}
+.head-right header .wrap{justify-content:flex-end}
 .site-logo{display:inline-flex;height:40px}
 .site-logo img{height:100%;width:auto;max-width:220px;object-fit:contain}
 .hero{padding-block:calc(64px*var(--sp)) calc(56px*var(--sp));border-bottom:1px solid var(--line)}
@@ -565,7 +568,7 @@ a.win-card:hover .win-body strong{text-decoration:underline;text-underline-offse
 .align-center .hero p{margin-inline:auto}
 .align-center .picker,.align-center .panel-head{justify-content:center}
 
-/* Step by step guide: its own alignment, or the page's */
+/* Step by step guide: its own alignment, or the headline's */
 .steps-center .award>.wrap>.eyebrow,.steps-center .how-h{text-align:center}
 .steps-center .panel-cta,.steps-center .shots{justify-content:center}
 .steps-center .step{justify-items:center;text-align:center}

@@ -42,7 +42,8 @@ const DESIGN_OPTIONS = {
   bodyFont: BODY_FONTS,
   headingCase: ['upper', 'normal'],
   headingSize: ['m', 's', 'l'],
-  align: ['left', 'center'],
+  align: ['left', 'center'],              // the headline, award titles and buttons; the steps and footer follow it by default
+  headerAlign: ['left', 'center', 'right'], // the logo in the header bar
   heroLayout: ['right', 'left', 'center', 'none'],
   width: ['normal', 'narrow', 'wide'],
   spacing: ['normal', 'compact', 'roomy'],

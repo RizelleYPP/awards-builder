@@ -179,6 +179,18 @@ test('the steps and the bottom of the page follow the page alignment unless they
   assert.equal(look({ stepsAlign: '"><script>', footerAlign: 'nope' }), '');
 });
 
+test('the header logo has its own alignment', () => {
+  const look = (design) => {
+    const page = defaults('my-page');
+    Object.assign(page.design, design);
+    return /<body class="([^"]*)"/.exec(renderPage(validate(page)))[1].split(' ').filter((c) => /^(head|align)-/.test(c)).join(' ');
+  };
+  assert.equal(look({}), 'align-left');
+  assert.equal(look({ align: 'center' }), 'align-center'); // the header stays left, as it always was
+  assert.equal(look({ headerAlign: 'center' }), 'align-left head-center');
+  assert.equal(look({ headerAlign: '"><script>' }), 'align-left');
+});
+
 test('small wording follows what the page has: a closing date or none', () => {
   const page = defaults('my-page');
   page.awards[0].deadline = '';
